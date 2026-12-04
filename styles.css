@@ -342,6 +342,41 @@ body {
   padding: 34px 24px 70px;
 }
 
+.notebook-entry {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.notebook-entry .card {
+  width: min(100%, 420px);
+  margin: 0;
+  padding: clamp(22px, 5vw, 36px);
+}
+
+.notebook-entry h1 {
+  margin: 0;
+}
+
+.notebook-entry label {
+  display: block;
+}
+
+.notebook-entry-error {
+  margin-block: 0;
+  color: #b42318;
+}
+
+.notebook-entry-error:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.notebook-entry .btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
 .hero {
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 18px;

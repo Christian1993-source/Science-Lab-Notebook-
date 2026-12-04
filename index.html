@@ -8,19 +8,30 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Science Lab Notebook</title>
-    <meta name="notebook-release" content="20261026-essay-move-visible" />
+    <meta name="notebook-release" content="20261204-notebook-access" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20260914-chemistry-favicon-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20260914-chemistry-favicon-1" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20260914-chemistry-favicon-1" />
     <link rel="mask-icon" href="safari-pinned-tab.svg?v=20260914-chemistry-favicon-1" color="#0f8f8d" />
-    <link rel="stylesheet" href="styles.css?v=20260928-essay-tab-monitor-1" />
+    <link rel="stylesheet" href="styles.css?v=20261204-notebook-access" />
     <link rel="stylesheet" href="atlas.css?v=20261013-three-variable-columns-1" />
   </head>
   <body class="program-myp">
-    <div class="page-shell">
+    <main class="notebook-entry" id="notebookEntry" aria-labelledby="notebookEntryTitle">
+      <form class="card" id="notebookAccessForm">
+        <h1 id="notebookEntryTitle">Science Lab Notebook</h1>
+        <p>Enter the password to open the notebook.</p>
+        <label for="notebookPassword">Password</label>
+        <input id="notebookPassword" type="password" autocomplete="current-password" required />
+        <p class="notebook-entry-error" id="notebookAccessError" role="alert"></p>
+        <button class="btn btn-strong" id="notebookAccessButton" type="submit" disabled>Unlock Notebook</button>
+        <noscript><p>Enable JavaScript to open the notebook.</p></noscript>
+      </form>
+    </main>
+    <div class="page-shell" id="notebookWorkspace" hidden>
       <header class="hero main-hero">
         <div class="hero-content">
-          <h1 class="brand-title">
+          <h1 class="brand-title" tabindex="-1">
             <span>SCIENCE LAB</span>
             <span>NOTEBOOK</span>
           </h1>
@@ -453,6 +464,6 @@
 
     <script src="vendor/jspdf.umd.min.js"></script>
     <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-    <script src="loader.js?v=20261013-controlled-variables-pdf-1"></script>
+    <script src="loader.js?v=20261204-notebook-access"></script>
   </body>
 </html>
