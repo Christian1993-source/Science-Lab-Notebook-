@@ -8,12 +8,12 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Science Lab Notebook</title>
-    <meta name="notebook-release" content="20261204-notebook-access" />
+    <meta name="notebook-release" content="20261216-review-1" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20260914-chemistry-favicon-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20260914-chemistry-favicon-1" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20260914-chemistry-favicon-1" />
     <link rel="mask-icon" href="safari-pinned-tab.svg?v=20260914-chemistry-favicon-1" color="#0f8f8d" />
-    <link rel="stylesheet" href="styles.css?v=20261204-notebook-access" />
+    <link rel="stylesheet" href="styles.css?v=20261216-review-1" />
     <link rel="stylesheet" href="atlas.css?v=20261013-three-variable-columns-1" />
   </head>
   <body class="program-myp">
@@ -25,7 +25,28 @@
         <input id="notebookPassword" type="password" autocomplete="current-password" required />
         <p class="notebook-entry-error" id="notebookAccessError" role="alert"></p>
         <button class="btn btn-strong" id="notebookAccessButton" type="submit" disabled>Unlock Notebook</button>
+        <p class="entry-review-note">This notebook checks writing speed and automated input in lab reports. Unusual activity can pause your work until a teacher reviews it.</p>
         <noscript><p>Enable JavaScript to open the notebook.</p></noscript>
+      </form>
+    </main>
+    <main class="notebook-entry" id="notebookReview" aria-labelledby="reviewTitle" hidden>
+      <form class="card" id="reviewForm" autocomplete="off">
+        <p class="review-kicker">Science Lab Notebook · Session locked</p>
+        <h1 id="reviewTitle" role="alert">Possible AI agent detected</h1>
+        <p>Writing and downloads have stopped. Ask your teacher to review this session.</p>
+        <div class="review-evidence">
+          <strong id="reviewReason"></strong>
+          <small id="reviewTime"></small>
+        </div>
+        <p class="review-context">This signal alone cannot establish who wrote the report. Your teacher can restore your work after review.</p>
+        <p id="otherTabNotice" hidden>Another report is paused. Ask your teacher to unlock it in the original tab or a new tab. Keep this tab open to preserve your work.</p>
+        <div id="reviewControls">
+          <label for="reviewPassword">Teacher password</label>
+          <input id="reviewPassword" type="password" autocomplete="off" required />
+          <label class="review-choice"><input type="checkbox" id="reviewDiscard" /> Delete this report instead of restoring it</label>
+          <p class="notebook-entry-error" id="reviewError" role="alert"></p>
+          <button id="reviewUnlock" class="btn btn-strong" type="submit">Unlock notebook</button>
+        </div>
       </form>
     </main>
     <div class="page-shell" id="notebookWorkspace" hidden>
@@ -56,6 +77,7 @@
         </div>
         <ul class="instructions-list">
           <li>Complete all required fields and write each section directly in the platform.</li>
+          <li>Unusual typing speed or automated input pauses the notebook until a teacher unlocks it.</li>
           <li>Click Save Draft to keep your progress on this browser and device, even without internet access.</li>
           <li>Click Download Final Report to generate and download the final PDF instantly.</li>
         </ul>
@@ -464,6 +486,10 @@
 
     <script src="vendor/jspdf.umd.min.js"></script>
     <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-    <script src="loader.js?v=20261204-notebook-access"></script>
+    <script src="writing-guard.js?v=20261216-review-1"></script>
+    <script src="review-crypto.js?v=20261216-review-1"></script>
+    <script src="review-key.js?v=20261216-review-1"></script>
+    <script src="notebook-lock.js?v=20261216-review-1"></script>
+    <script src="loader.js?v=20261216-review-1"></script>
   </body>
 </html>

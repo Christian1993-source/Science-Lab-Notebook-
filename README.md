@@ -113,3 +113,15 @@ git add .
 git commit -m "feat: science lab notebook with autosave and local PDF download"
 git push
 ```
+
+## Revisión de posible automatización en informes
+
+La versión de revisión detiene la edición y la descarga del informe cuando se activa una regla de `writing-guard.js`. Los umbrales son provisionales. Deben probarse con los métodos de entrada autorizados en clase. Un aviso no identifica una herramienta ni demuestra falta académica. El detector considera los campos de redacción de las secciones y la descripción del montaje. Excluye referencias, datos personales, tablas, ensayos y actividades de práctica. Al cargar un ejemplo o restaurar un informe se actualiza el punto de partida.
+
+La libreta guarda contadores por segundo en memoria, sin historial de teclas. El bloqueo guarda en el perfil del navegador un identificador de incidente, el identificador aleatorio del informe, una hora y un motivo. La copia de recuperación se cifra en IndexedDB antes de retirar la sesión y el borrador local que corresponde al mismo informe. Si falla ese paso, se muestra un aviso y se conserva el trabajo previo. Las demás pestañas de la libreta quedan pausadas. Hay que dejarlas abiertas para conservar sus cambios.
+
+La clave docente permite restaurar el informe en la pestaña del desbloqueo o descartarlo con confirmación. Después se vuelve a pedir la contraseña normal de la clase. Al restaurar, usar **Save Draft** antes de cerrar la pestaña. El descarte no retira copias previas en un servidor ni archivos descargados. La clave docente se conserva fuera del repositorio. El archivo `review-key.js` contiene la clave pública y la privada cifrada. Cambiar el par de claves sin recuperar primero los informes pausados impediría abrirlos con la clave nueva.
+
+El sitio estático solo dispone de controles locales. El bloqueo no se extiende a otros perfiles, navegadores o equipos. Borrar los datos del sitio elimina también la copia de recuperación. La validación local no sustituye el control de acceso del servidor o la administración del equipo por la escuela.
+
+Para ejecutar las pruebas de simulación y recuperación con Node 24, usar `node --test writing-guard.test.js`.
