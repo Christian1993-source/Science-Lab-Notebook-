@@ -328,7 +328,7 @@ function inspectWriting(field, event) {
   // Periodic scans with no changes are not writing events. Real corrections break a run.
   if (!event && added === 0) return false;
   const reason = detectWriting({
-    now: performance.now(), added, trusted: event?.isTrusted,
+    now: performance.now(), added, field: field.id, trusted: event?.isTrusted,
     silent: !event, automated: navigator.webdriver === true,
     exempt: event?.isTrusted && (event.isComposing || field === repeatingField ||
       /Composition|historyUndo|historyRedo|insertReplacement|insertFromPaste|insertFromDrop/i.test(event.inputType))
@@ -431,6 +431,7 @@ function init() {
     });
   }
   scanTimer = setInterval(checkReportChanges, 1000);
+  document.getElementById("writingMonitorStatus").textContent = "Writing monitor active · v4";
   renderProgramUI();
   updateStatusBadge();
   setFormLocked(state.status === "Submitted");

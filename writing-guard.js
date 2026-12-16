@@ -4,6 +4,8 @@
     scripted: "Repeated or large text changes sent by a script.",
     browser: "Writing activity in a browser reporting automation.",
     rapid: "Unusually rapid typing across the report.",
+    sections: "Rapid writing across multiple report fields without pauses or corrections.",
+    sustained: "Sustained high-speed writing without pauses or corrections.",
     continuous: "Sustained typing with unusually uniform timing and no pauses or corrections.",
     bulk: "Repeated attempts to insert large blocks of text.",
     silent: "Substantial text appeared without corresponding input events."
@@ -34,12 +36,51 @@
     };
   }
 
+  // Count sustained writing even when typing speed varies between characters.
+  // Keep only recent per-second counts. Field identifiers contain no student text.
+  function createPaceCheck() {
+    const recent = new Map();
+    let last;
+    return (now, field, eligible) => {
+      if (!eligible || now - last >= 1500 || now < last) recent.clear();
+      last = now;
+      if (!eligible) return null;
+      const sec = Math.floor(now / 1000);
+      const bin = recent.get(sec) || new Map();
+      bin.set(field, (bin.get(field) || 0) + 1);
+      recent.set(sec, bin);
+      let total = 0;
+      const counts = new Map();
+      for (const [t, fields] of recent) {
+        if (t <= sec - 30) {
+          recent.delete(t);
+          continue;
+        }
+        for (const [id, count] of fields) {
+          total += count;
+          if (id && t > sec - 25) counts.set(id, (counts.get(id) || 0) + count);
+        }
+      }
+      let substantial = 0, across = 0;
+      for (const count of counts.values()) {
+        if (count >= 25) substantial++;
+        across += count;
+      }
+      if (across >= 200 && substantial >= 3) return "sections";
+      if (total >= 330) return "sustained";
+      return null;
+    };
+  }
+
   function createDetector() {
     // Count by whole second, not by keystroke. Buckets never leave this tab.
     const buckets = new Map();
     const checkRhythm = createRhythmCheck();
-    return function record({ now, added, trusted, automated, silent = false, exempt = false }) {
-      const continuous = checkRhythm(now, trusted && !silent && !exempt && added === 1);
+    const checkPace = createPaceCheck();
+    return function record({ now, added, trusted, automated, field, silent = false, exempt = false }) {
+      const eligible = trusted && !silent && !exempt && added === 1;
+      const continuous = checkRhythm(now, eligible);
+      const pace = checkPace(now, field, eligible);
       if (exempt || added <= 0) return null;
       const second = Math.floor(now / 1000);
       for (const time of buckets.keys()) {
@@ -68,6 +109,7 @@
       if (unseen >= 120) return "silent";
       if (bulk >= 3) return "bulk";
       if (short >= 250 || minute >= 1000) return "rapid";
+      if (pace) return pace;
       if (continuous) return "continuous";
       return null;
     };

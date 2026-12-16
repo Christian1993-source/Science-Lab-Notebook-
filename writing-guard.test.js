@@ -14,7 +14,7 @@ function type(chars, seconds, overrides = {}) {
 test("long reports in 44 seconds or three minutes pause for review", () => {
   assert.equal(type(7500, 44), "rapid");
   assert.equal(type(7500, 180), "rapid");
-  assert.equal(type(3300, 180), "continuous");
+  assert.equal(type(3300, 180), "sustained");
 });
 test("ordinary writing, short answers and isolated bursts remain available", () => {
   const record = createDetector();
@@ -87,4 +87,29 @@ test("pauses, edits and composition interrupt continuous typing", () => {
       assert.equal(record({ now, added: 1, trusted: true }), null);
     }
   }
+});
+
+function sectionRun(gap, correction = false) {
+  const record = createDetector();
+  let now = 0;
+  for (const [field, chars] of [["question", 143], ["independent", 36], ["dependent", 59]]) {
+    now += gap;
+    if (correction) record({now, added: -1, trusted: true, field});
+    for (let i = 0; i < chars; i++) {
+      now += [33, 96, 41, 112][i%4];
+      const reason = record({now, added: 1, trusted: true, field});
+      if (reason) return reason;
+    }
+  }
+  return null;
+}
+test("fast writing across three fields is caught despite irregular intervals", () => {
+  assert.equal(sectionRun(210), "sections");
+  assert.equal(sectionRun(1600), null);
+  assert.equal(sectionRun(210, true), null);
+});
+test("sustained high speed is distinct from short bursts or slower writing", () => {
+  assert.equal(type(1410, 108), "sustained");
+  assert.equal(type(465, 31), "sustained");
+  assert.equal(type(310, 28), null);
 });
