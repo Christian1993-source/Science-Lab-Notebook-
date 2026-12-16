@@ -14,10 +14,15 @@ function type(chars, seconds, overrides = {}) {
 test("long reports in 44 seconds or three minutes pause for review", () => {
   assert.equal(type(7500, 44), "rapid");
   assert.equal(type(7500, 180), "rapid");
-  assert.equal(type(3300, 180), "rapid");
+  assert.equal(type(3300, 180), "continuous");
 });
 test("ordinary writing, short answers and isolated bursts remain available", () => {
-  assert.equal(type(7500, 900), null);
+  const record = createDetector();
+  let now = 0;
+  for (let i = 0; i < 7500; i++) {
+    now += [55, 210, 80, 135][i % 4];
+    assert.equal(record({ now, added: 1, trusted: true }), null);
+  }
   assert.equal(type(100, 44), null);
   assert.equal(type(120, 3), null);
   assert.equal(type(200, 1, { exempt: true }), null);
@@ -51,4 +56,35 @@ test("teacher recovery authenticates password, incident and report contents", as
 test("repeated large insertions pause, while paste or dictation exemptions are ignored", () => {
   assert.equal(type(3, 15, { added: 130 }), "bulk");
   assert.equal(type(3, 15, { added: 130, exempt: true }), null);
+});
+
+test("continuous, evenly paced input is caught at moderate speeds", () => {
+  assert.equal(type(220, 44), "continuous");
+  assert.equal(type(720, 180), "continuous");
+  assert.equal(type(150, 30), null);
+  assert.equal(type(500, 100, { exempt: true }), null);
+});
+
+test("a longer regular run with modest timing variation pauses only after 90 seconds", () => {
+  const record = createDetector();
+  let now = 0;
+  for (let i = 0; i <= 450; i++) {
+    now += i % 2 ? 150 : 250;
+    assert.equal(record({ now, added: 1, trusted: true }), i === 450 ? "continuous" : null);
+  }
+});
+
+test("pauses, edits and composition interrupt continuous typing", () => {
+  for (const interruption of ["pause", "delete", "composition"]) {
+    const record = createDetector();
+    let now = 0;
+    for (let i = 0; i < 900; i++) {
+      if (i % 100 === 0) {
+        if (interruption === "pause") now += 2000;
+        else record({ now, added: interruption === "delete" ? -1 : 1, trusted: true, exempt: interruption === "composition" });
+      }
+      now += 200;
+      assert.equal(record({ now, added: 1, trusted: true }), null);
+    }
+  }
 });

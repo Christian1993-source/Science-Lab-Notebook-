@@ -325,7 +325,8 @@ function pauseForReview(reason) {
 function inspectWriting(field, event) {
   const added = field.value.length - observedLengths.get(field);
   observedLengths.set(field, field.value.length);
-  if (added <= 0) return false;
+  // Periodic scans with no changes are not writing events. Real corrections break a run.
+  if (!event && added === 0) return false;
   const reason = detectWriting({
     now: performance.now(), added, trusted: event?.isTrusted,
     silent: !event, automated: navigator.webdriver === true,
