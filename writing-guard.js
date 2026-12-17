@@ -41,16 +41,29 @@
   // Keep only recent per-second counts. Field identifiers contain no student text.
   function createPaceCheck() {
     const recent = new Map();
+    let fieldEvents = [];
     let last;
-    return (now, field, eligible) => {
-      if (!eligible || now - last >= 1500 || now < last) recent.clear();
+    return (now, field, eligible, added) => {
+      if (!eligible || now - last >= 1500 || now < last) {
+        recent.clear();
+        fieldEvents = [];
+      }
       last = now;
       if (!eligible) return null;
+      fieldEvents = fieldEvents.filter(event => now - event.time <= 4000);
+      if (field) {
+        fieldEvents.push({ time: now, field, added });
+        let characters = 0;
+        for (const event of fieldEvents) {
+          if (event.field === field) characters += event.added;
+        }
+        if (characters >= 45) return "field";
+      }
       const sec = Math.floor(now / 1000);
       const bin = recent.get(sec) || new Map();
-      bin.set(field, (bin.get(field) || 0) + 1);
+      bin.set(field, (bin.get(field) || 0) + added);
       recent.set(sec, bin);
-      let total = 0, currentField = 0;
+      let total = 0;
       const counts = new Map();
       for (const [t, fields] of recent) {
         if (t <= sec - 30) {
@@ -59,7 +72,6 @@
         }
         for (const [id, count] of fields) {
           total += count;
-          if (field && id === field && t > sec - 4) currentField += count;
           if (id && t > sec - 25) counts.set(id, (counts.get(id) || 0) + count);
         }
       }
@@ -68,7 +80,6 @@
         if (count >= 25) substantial++;
         across += count;
       }
-      if (currentField >= 45) return "field";
       if (across >= 200 && substantial >= 3) return "sections";
       if (total >= 330) return "sustained";
       return null;
@@ -83,7 +94,7 @@
     return function record({ now, added, trusted, automated, field, silent = false, exempt = false }) {
       const eligible = trusted && !silent && !exempt && added === 1;
       const continuous = checkRhythm(now, eligible);
-      const pace = checkPace(now, field, eligible);
+      const pace = checkPace(now, field, trusted && !silent && !exempt && (added === 1 || added === 2), added);
       if (exempt || added <= 0) return null;
       const second = Math.floor(now / 1000);
       for (const time of buckets.keys()) {

@@ -127,3 +127,19 @@ test("rapid writing can trigger in any report field by itself", () => {
     }
   }
 });
+
+test("the four-second field limit counts characters across clock boundaries", () => {
+  for (const size of [1, 2]) {
+    const record = createDetector();
+    let reason;
+    for (let i = 0; i < 45; i += size) {
+      reason = record({ now: 850 + i * 90, field: "question", trusted: true, added: Math.min(size, 45 - i) });
+      if (i + size < 45) assert.equal(reason, null);
+    }
+    assert.equal(reason, "field");
+  }
+  const record = createDetector();
+  for (let i = 0; i < 50; i++) {
+    assert.equal(record({ now: 850 + i * 95, field: "question", trusted: true, added: 1 }), null);
+  }
+});
