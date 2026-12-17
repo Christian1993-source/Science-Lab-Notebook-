@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 
-const a = 440,
-  b = 540,
-  c = 343;
-const matchSpeed = (c * (b - a)) / (a + b);
+import {
+  sourceA as a,
+  sourceB as b,
+  soundSpeed as c,
+  equalVelocity,
+  driverReadings,
+} from "./physics";
+
 const limit = (x: number) => Math.max(-215, Math.min(215, x));
 
 function speaker(context: AudioContext, side: number) {
@@ -13,12 +17,13 @@ function speaker(context: AudioContext, side: number) {
   pan.pan.value = side;
   gain.gain.value = 0;
   oscillator.connect(gain).connect(pan).connect(context.destination);
+  oscillator.frequency.value = driverReadings(equalVelocity).heardA;
   oscillator.start();
   return { oscillator, gain, pan };
 }
 
 export function TwoSources({ context }: { context: AudioContext }) {
-  const [speed, setSpeed] = useState(matchSpeed);
+  const [carVelocity, setCarVelocity] = useState(equalVelocity);
   const [position, setPosition] = useState(110);
   const [running, run] = useState(true);
   const [sound, enable] = useState(true);
@@ -29,11 +34,9 @@ export function TwoSources({ context }: { context: AudioContext }) {
   const tones = useRef<ReturnType<typeof speaker>[]>([]);
   const drag = useRef<{ offset: number; x: number; time: number } | null>(null);
   const location = useRef(110);
-  const heardA = a * (1 + speed / c);
-  const heardB = b * (1 - speed / c);
-  const gap = Math.abs(heardA - heardB);
+  const { heardA, heardB, gap } = driverReadings(carVelocity);
   const matched = gap < 0.001;
-  const atEnd = position * Math.sign(speed) <= -215;
+  const atEnd = position * Math.sign(carVelocity) >= 215;
   function place(x: number) {
     location.current = limit(x);
     setPosition(location.current);
@@ -61,19 +64,23 @@ export function TwoSources({ context }: { context: AudioContext }) {
       );
     });
   }, [sound, listen, volume, emitted, heardA, heardB, context]);
-  const velocity = useRef(speed);
-  velocity.current = speed;
+  const velocity = useRef(carVelocity);
+  velocity.current = carVelocity;
   useEffect(() => {
     if (!running) return;
     let frame = 0,
       last = performance.now();
     function animate(now: number) {
-      const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
+      const v = velocity.current;
+      const remaining = v
+        ? (Math.sign(v) * 215 - location.current) / v
+        : Infinity;
+      const dt = Math.min(remaining, 0.08, Math.max(0, (now - last) / 1000));
       last = now;
       setPhase((t) => t + dt);
       if (!drag.current) {
-        place(location.current - velocity.current * dt);
-        if (location.current * Math.sign(velocity.current) <= -215) {
+        place(location.current + v * dt);
+        if (dt === remaining) {
           run(false);
           return;
         }
@@ -91,18 +98,24 @@ export function TwoSources({ context }: { context: AudioContext }) {
     const start = drag.current;
     if (!start) return;
     const x = limit(pointerX(e) - start.offset);
-    place(x);
     const elapsed = e.timeStamp - start.time;
-    if (elapsed >= 16) {
-      const measured = ((start.x - x) * 1000) / elapsed;
-      setSpeed(Math.round(Math.max(-60, Math.min(60, measured))));
-      start.x = x;
-      start.time = e.timeStamp;
-    }
+    if (elapsed <= 0 || start.x === x) return;
+    const displacement = x - start.x;
+    const measured = (displacement * 1000) / elapsed;
+    // The pointer may move faster than 60 m/s. Advance the fronts by the
+    // simulated travel time for this displacement, even during manual steps.
+    const v =
+      Math.sign(measured) *
+      Math.max(1, Math.min(60, Math.round(Math.abs(measured))));
+    setPhase((t) => t + displacement / v);
+    setCarVelocity(v);
+    place(x);
+    start.x = x;
+    start.time = e.timeStamp;
   }
   function adjust(v: number) {
-    setSpeed(v);
-    if (location.current * Math.sign(v) <= -215) place(0);
+    setCarVelocity(v);
+    if (location.current * Math.sign(v) >= 215) run(false);
   }
   return (
     <article className="challenge">
@@ -111,7 +124,8 @@ export function TwoSources({ context }: { context: AudioContext }) {
         The Doppler effect applies to both sound and light waves. A car moves at
         constant velocity toward source A and away from source B. The two
         stationary sources emit sound at 440 Hz and 540 Hz. The driver hears
-        both sounds at the same frequency.
+        both sounds at the same frequency. Assume still air and a sound speed of{" "}
+        {c} m/s.
       </p>
       <b>(b) (i) Explain which frequency is emitted by source A. [1]</b>
       <div className="toolbar">
@@ -192,19 +206,22 @@ export function TwoSources({ context }: { context: AudioContext }) {
               stroke={i ? "#a83430" : "#006c71"}
               strokeWidth="2"
             >
-              {Array.from({ length: 29 }, (_, j) => {
+              {Array.from({ length: 30 }, (_, j) => {
                 const r =
-                  22 +
                   ((j + (((phase * (i ? b : a)) / 32) % 1)) * c * 32) /
-                    (i ? b : a);
+                  (i ? b : a);
                 return (
                   <path
                     key={j}
                     opacity={
-                      Math.min(1, Math.max(0, (560 - r) / 60)) *
+                      Math.min(
+                        1,
+                        Math.max(0, (560 - r) / 60),
+                        Math.max(0, (r - 19) / 10),
+                      ) *
                       (0.55 - r / 1500)
                     }
-                    d={`M${r} 49 q12 31 0 62`}
+                    d={`M${r - 6} 49 q12 31 0 62`}
                   />
                 );
               })}
@@ -232,19 +249,25 @@ export function TwoSources({ context }: { context: AudioContext }) {
           }}
         >
           <rect x="289" y="4" width="142" height="124" fill="transparent" />
-          {speed !== 0 && (
+          {carVelocity !== 0 && (
             <path
               d="M401 38H319l11 -7m-11 7 11 7"
-              transform={speed < 0 ? "translate(720 0) scale(-1 1)" : undefined}
+              transform={
+                carVelocity > 0 ? "translate(720 0) scale(-1 1)" : undefined
+              }
               stroke="#163749"
               strokeWidth="3"
               fill="none"
             />
           )}
           <text x="360" y="26" textAnchor="middle" fontSize="16">
-            {Math.abs(speed)} m/s
+            {Math.abs(carVelocity)} m/s
           </text>
-          <g transform={speed < 0 ? "translate(720 0) scale(-1 1)" : undefined}>
+          <g
+            transform={
+              carVelocity > 0 ? "translate(720 0) scale(-1 1)" : undefined
+            }
+          >
             <path
               d="M291 112V96Q291 88 303 86L326 82L346 60Q350 56 357 56H396Q402 56 406 63L422 84Q427 88 427 95V112Z"
               fill="#f4a622"
@@ -282,14 +305,16 @@ export function TwoSources({ context }: { context: AudioContext }) {
       <div className="row">
         <label htmlFor="carSpeed">
           <b>
-            {speed === 0
+            {carVelocity === 0
               ? "At rest"
-              : Math.abs(speed) + " m/s toward " + (speed > 0 ? "A" : "B")}
+              : Math.abs(carVelocity) +
+                " m/s toward " +
+                (carVelocity < 0 ? "A" : "B")}
           </b>
         </label>
         <button
           onClick={() => {
-            adjust(matchSpeed);
+            adjust(equalVelocity);
             place(110);
             setEmitted(false);
             select("Both");
@@ -305,17 +330,17 @@ export function TwoSources({ context }: { context: AudioContext }) {
         type="range"
         min="-60"
         max="60"
-        value={-speed}
-        onChange={(e) => adjust(-Number(e.target.value))}
+        value={carVelocity}
+        onChange={(e) => adjust(Number(e.target.value))}
       />
       <div className="row">
-        <small>← 60 m/s</small>
+        <small>← −60 m/s</small>
         <button onClick={() => adjust(0)}>Stop car</button>
-        <small>60 m/s →</small>
+        <small>+60 m/s →</small>
       </div>
       <p>
-        Drag the car to set its direction and speed. Release to freeze the
-        readings. Press Play to continue.
+        Drag the car to set its velocity (up to 60 m/s). Release to pause at
+        that velocity. Use Stop car for zero velocity.
       </p>
       <div className="segments">
         <button aria-pressed={!emitted} onClick={() => setEmitted(false)}>
@@ -327,10 +352,10 @@ export function TwoSources({ context }: { context: AudioContext }) {
       </div>
       <p role="status">
         {matched
-          ? "Both sounds reach the driver at 484.90 Hz."
-          : speed === 0
+          ? `Both sounds reach the driver at ${heardA.toFixed(2)} Hz.`
+          : carVelocity === 0
             ? "At rest, the driver hears the original frequencies."
-            : speed > 0
+            : carVelocity < 0
               ? "The driver approaches A and moves away from B."
               : "The driver approaches B and moves away from A."}
       </p>
@@ -343,16 +368,27 @@ export function TwoSources({ context }: { context: AudioContext }) {
         </p>
         <details>
           <summary>Show calculations</summary>
-          <p>Taking motion toward A as positive, v = {speed} m/s.</p>
           <p>
-            From A · 440 × (343 + ({speed})) / 343 = {heardA.toFixed(2)} Hz
+            Positive velocity points right, toward B. The car’s velocity is{" "}
+            {carVelocity} m/s. The speed of sound is {c} m/s.
           </p>
           <p>
-            From B · 540 × (343 − ({speed})) / 343 = {heardB.toFixed(2)} Hz
+            From A · {a} × ({c} − ({carVelocity})) / {c} ≈ {heardA.toFixed(4)}{" "}
+            Hz
           </p>
           <p>
-            Equal pitch requires 440(343 + v) = 540(343 − v), giving v = 35 m/s
-            toward A.
+            From B · {b} × ({c} + ({carVelocity})) / {c} ≈ {heardB.toFixed(4)}{" "}
+            Hz
+          </p>
+          <p>
+            The difference is calculated before rounding. |f′A − f′B| ≈{" "}
+            {gap.toFixed(4)} Hz.
+          </p>
+          <p>
+            Equal pitch requires {a}({c} − v) = {b}({c} + v), giving v ={" "}
+            {equalVelocity} m/s ({Math.abs(equalVelocity)} m/s toward A). Both
+            frequencies are 2 × {a} × {b} / ({a} + {b}) ≈{" "}
+            {driverReadings(equalVelocity).heardA.toFixed(2)} Hz.
           </p>
         </details>
         <small>

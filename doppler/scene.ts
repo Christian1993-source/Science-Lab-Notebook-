@@ -3,7 +3,7 @@ import { OrthographicCamera } from "three/src/cameras/OrthographicCamera.js";
 import { Vector3 } from "three/src/math/Vector3.js";
 import { BoxGeometry } from "three/src/geometries/BoxGeometry.js";
 import { Matrix4 } from "three/src/math/Matrix4.js";
-import { measure, State } from "./physics";
+import { cyclesPerRing, measure, State } from "./physics";
 
 const unitBox = new BoxGeometry();
 
@@ -125,7 +125,7 @@ export function draw(
   }
   const { v, u } = measure(s);
   if (waves) {
-    const period = 32 / s.f;
+    const period = cyclesPerRing(s.f) / s.f;
     ctx.lineWidth = Math.max(1.35, k * 0.22);
     for (let age = s.t % period; age < 0.42; age += period) {
       const radius = s.c * age * k;

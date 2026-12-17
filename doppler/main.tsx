@@ -1,7 +1,14 @@
 import { TwoSources } from "./TwoSources";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { advance, measure, presets, setup, State } from "./physics";
+import {
+  advance,
+  cyclesPerRing,
+  measure,
+  presets,
+  setup,
+  State,
+} from "./physics";
 import { draw } from "./scene";
 
 const fmt = (n: number) => n.toFixed(1);
@@ -73,7 +80,9 @@ function Graph({ samples, scope }: { samples: Sample[]; scope: boolean }) {
 function Ruler({ s }: { s: State }) {
   const [behind, setBehind] = useState(false);
   const [cursor, setCursor] = useState(0.5);
-  const spacing = 32 * (behind ? measure(s).behind : measure(s).ahead);
+  const cycles = cyclesPerRing(s.f);
+  const { behind: rear, ahead } = measure(s);
+  const spacing = cycles * (behind ? rear : ahead);
   const scale = Math.ceil(spacing * 1.35);
   const span = cursor * scale;
   return (
@@ -90,7 +99,8 @@ function Ruler({ s }: { s: State }) {
         </select>
       </div>
       <small>
-        Along the road · Align the red cursor with the second blue crest.
+        Along the road · Align the red cursor with the second blue line. The two
+        lines are {cycles} wavelengths apart.
       </small>
       <div className="track">
         {Array.from({ length: 11 }, (_, i) => (
@@ -110,7 +120,8 @@ function Ruler({ s }: { s: State }) {
           onChange={(e) => setCursor(+e.target.value)}
         />
       </div>
-      {span.toFixed(2)} m ÷ 32 = <b>{(span / 32).toFixed(3)} m</b>
+      Measured span · {span.toFixed(4)} m ÷ {cycles} ≈{" "}
+      <b>{(span / cycles).toFixed(4)} m</b>
     </section>
   );
 }
@@ -138,6 +149,7 @@ function Slider({
           <input
             aria-label={label}
             type="number"
+            step="any"
             min={min}
             max={max}
             value={entry ?? value}
@@ -160,10 +172,11 @@ function Slider({
       <input
         aria-label={label + " slider"}
         type="range"
+        step="any"
         min={min}
         max={max}
         value={value}
-        onChange={(e) => onChange(+e.target.value)}
+        onChange={(e) => onChange(Math.round(+e.target.value * 100) / 100)}
       />
     </div>
   );
@@ -260,6 +273,10 @@ function App() {
     const a = audio.current;
     if (!a) return;
     const time = a.context.currentTime;
+    if (m.heard === null) {
+      a.gain.gain.setTargetAtTime(0, time, 0.005);
+      return;
+    }
     a.harmonic.frequency.setTargetAtTime(2 * m.heard, time, 0.006);
     a.sirenGain.gain.setTargetAtTime(siren ? 1 : 0, time, 0.01);
     a.tone.frequency.setTargetAtTime(m.heard, time, 0.006);
@@ -314,11 +331,13 @@ function App() {
       </div>
     );
   }
-  const sample = { t: s.t, f: s.f, heard: m.heard };
   const samples = history.current;
-  if (!samples.length || s.t > samples[samples.length - 1].t)
-    samples.push(sample);
-  while (samples[0].t < s.t - 5) samples.shift();
+  if (
+    m.heard !== null &&
+    (!samples.length || s.t > samples[samples.length - 1].t)
+  )
+    samples.push({ t: s.t, f: s.f, heard: m.heard });
+  while (samples.length && samples[0].t < s.t - 5) samples.shift();
   const edge =
     (s.x * m.v > 0 && Math.abs(s.x) >= 44.99999) ||
     (s.ox * m.u > 0 && Math.abs(s.ox) >= 44.99999);
@@ -413,7 +432,8 @@ function App() {
                 <span className="time">{s.t.toFixed(2)} s</span>
                 {waves && (
                   <span className="caption">
-                    Representative waves · 1 ring per 32 cycles
+                    Representative waves · 1 ring per {cyclesPerRing(s.f)}{" "}
+                    cycles
                   </span>
                 )}
               </div>
@@ -446,10 +466,10 @@ function App() {
             <article className="metrics">
               {[
                 ["Emitted", s.f, "Hz"],
-                ["Observed", fmt(m.heard), "Hz"],
-                ["λ ahead", m.ahead.toFixed(3), "m"],
-                ["λ behind", m.behind.toFixed(3), "m"],
-                ["Distance", fmt(m.distance), "m"],
+                ["Observed", m.heard === null ? "—" : m.heard.toFixed(2), "Hz"],
+                ["λ ahead", m.ahead.toFixed(4), "m"],
+                ["λ behind", m.behind.toFixed(4), "m"],
+                ["Distance", m.distance.toFixed(2), "m"],
               ].map(([name, value, unit]) => (
                 <div key={name}>
                   <small>{name}</small>
@@ -475,7 +495,13 @@ function App() {
                 </button>
               </div>
               {ruler && <Ruler s={s} />}
-              {graphs && (
+              {m.heard === null && (
+                <section>
+                  At the exact crossing, the direction of arrival is undefined.
+                  Move either object or advance one step.
+                </section>
+              )}
+              {graphs && m.heard !== null && (
                 <section>
                   <p className="legend">
                     – – Emitted <span>━━ Observed</span>
@@ -486,19 +512,20 @@ function App() {
                   </div>
                 </section>
               )}
-              {math && (
+              {math && m.heard !== null && (
                 <section>
                   <b>Observed frequency</b>
                   <p>f′ = f (c − vₒ) / (c − vₛ)</p>
                   <p>
-                    f′ = {s.f} × ({s.c} − ({m.vo.toFixed(2)})) / ({s.c} − (
-                    {m.vs.toFixed(2)})) = {fmt(m.heard)} Hz
+                    f′ = {s.f} × ({s.c} − ({m.vo.toFixed(6)})) / ({s.c} − (
+                    {m.vs.toFixed(6)})) ≈ {m.heard.toFixed(2)} Hz
                   </p>
                   <small>
-                    Velocities in m/s are projected along the ray from the
-                    source at emission to the observer at reception. Each edit
-                    starts a new constant-velocity trial. Wavelengths are
-                    measured along the road.
+                    Positive components point along the sound ray. Velocities in
+                    m/s are projected from the source at emission to the
+                    observer at reception. Each edit starts a new
+                    constant-velocity trial. Wavelengths are measured along the
+                    road. Results use unrounded components.
                   </small>
                 </section>
               )}

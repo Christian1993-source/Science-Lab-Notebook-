@@ -40,18 +40,39 @@ export function measure(s: State) {
     distance,
     vs,
     vo,
-    heard: (s.f * (s.c - vo)) / (s.c - vs),
+    // A point crossing with relative motion has distinct one-sided limits.
+    heard: !distance && v !== u ? null : (s.f * (s.c - vo)) / (s.c - vs),
     ahead: (s.c - s.source) / s.f,
     behind: (s.c + s.source) / s.f,
   };
 }
 export function advance(s: State, step: number) {
-  const { v, u } = measure(s);
+  const v = s.source * s.sd,
+    u = s.listener * s.od;
   const limit = (x: number, speed: number) =>
     speed ? (Math.sign(speed) * 45 - x) / speed : Infinity;
-  const dt = Math.min(step, limit(s.x, v), limit(s.ox, u));
+  const boundary = Math.min(limit(s.x, v), limit(s.ox, u));
+  const dt = Math.min(step, boundary);
   s.x += dt * v;
   s.ox += dt * u;
   s.t += dt;
-  return dt < step;
+  return dt === boundary;
+}
+
+// The road's positive x-axis points right, from stationary source A to B.
+export const sourceA = 440;
+export const sourceB = 540;
+export const soundSpeed = 343;
+export const equalVelocity =
+  (soundSpeed * (sourceA - sourceB)) / (sourceA + sourceB);
+
+export function driverReadings(velocity: number) {
+  const heardA = (sourceA * (soundSpeed - velocity)) / soundSpeed;
+  const heardB = (sourceB * (soundSpeed + velocity)) / soundSpeed;
+  return { heardA, heardB, gap: Math.abs(heardA - heardB) };
+}
+
+// Keep the visual emission rate below 24 Hz on a 60 Hz display.
+export function cyclesPerRing(f: number) {
+  return f > 750 ? 64 : 32;
 }
