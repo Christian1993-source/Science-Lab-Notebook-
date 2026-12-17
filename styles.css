@@ -1195,14 +1195,3 @@ textarea {
 .review-evidence { padding: .85rem 1rem; background: #fff1db; border-left: 4px solid #ac4d13; color: #69320e; }
 .review-evidence small { display: block; margin-top: .25rem; font-size: .875rem; }
 .review-context { font-size: .9375rem; color: #425b65; }
-#reviewForm .review-choice { display: flex; gap: .6rem; align-items: center; margin: 1rem 0; font-weight: 500; }
-#reviewDiscard { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin: 0; }
-
-.entry-review-note {
-  margin: 1.25rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--atlas-line, #c7d2cf);
-  color: #425b65;
-  font-size: .9375rem;
-  line-height: 1.5;
-}

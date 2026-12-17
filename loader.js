@@ -1,7 +1,5 @@
 /* Check for an updated document only before the student starts writing. */
 (async function () {
-  if (NotebookLock.locked) return;
-  const access = waitForNotebookAccess();
   const version = document.querySelector('meta[name="notebook-release"]')?.content || "1";
   if (location.protocol !== "file:") {
     const controller = new AbortController();
@@ -28,7 +26,8 @@
       clearTimeout(timeout);
     }
   }
-  await access;
+  if (NotebookLock.locked) return;
+  await waitForNotebookAccess();
   if (NotebookLock.locked) return;
   document.getElementById("notebookEntry").remove();
   const workspace = document.getElementById("notebookWorkspace");

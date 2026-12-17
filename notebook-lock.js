@@ -39,7 +39,7 @@ const NotebookLock = (() => {
     workspace.inert = true;
     review.hidden = false;
     document.getElementById("reviewReason").textContent =
-      WritingGuard.reasons[lock.reason] || "A teacher must review this session.";
+      "This report was paused by a previous version of the notebook.";
     document.getElementById("reviewTime").textContent = Number.isFinite(lock.at)
       ? new Date(lock.at).toLocaleString("en-US", {timeZone: "America/Puerto_Rico"}) + " (Puerto Rico)"
       : "";
@@ -66,29 +66,6 @@ const NotebookLock = (() => {
       });
     } finally {
       db.close();
-    }
-  }
-
-  async function stop(reason, report) {
-    if (current) return;
-    const prior = read();
-    if (prior) return show(prior);
-    const lock = { id: crypto.randomUUID(), reportId: report.id, reason, at: Date.now(), saving: true };
-    show(lock);
-    try {
-      localStorage.setItem(key, JSON.stringify(lock));
-      const sealed = await ReviewCrypto.seal(reviewKey, lock.id, report);
-      await recoveryStore(store => store.put(sealed, lock.id));
-      if (read()?.id !== lock.id) return;
-      sessionStorage.removeItem(session);
-      if (JSON.parse(localStorage.getItem(saved))?.id === report.id) localStorage.removeItem(saved);
-      lock.saving = false;
-      localStorage.setItem(key, JSON.stringify(lock));
-      location.reload();
-    } catch {
-      // Don't discard the existing work if encryption or storage fails.
-      error.textContent = "Could not secure the review copy. Keep this tab open and contact your teacher.";
-      button.disabled = false;
     }
   }
 
@@ -136,25 +113,12 @@ const NotebookLock = (() => {
         return;
       }
       // If saving failed, allow a teacher to recover from this tab's backup.
-      const backup = await recoveryStore(store => store.get(lock.id)).catch(error => {
-        if (!lock.saving) throw error;
-        return undefined;
-      });
+      const backup = await recoveryStore(store => store.get(lock.id));
       if (read()?.id !== lock.id) return synchronize();
       const fallback = !backup && JSON.parse(sessionStorage.getItem(session));
       const matchingDraft = fallback?.id === lock.reportId ? fallback : null;
-      if (document.getElementById("reviewDiscard").checked) {
-        if (!window.confirm("Permanently delete the paused report and its matching local draft?")) return;
-        if (lock.reportId && JSON.parse(localStorage.getItem(saved))?.id === lock.reportId) localStorage.removeItem(saved);
-      } else {
-        const draft = backup ? await ReviewCrypto.open(privateKey, backup) : matchingDraft;
-        if (!draft) {
-          error.textContent = "No recovery copy is available here. Return to the original tab or choose delete to start over.";
-          return;
-        }
-        sessionStorage.removeItem(session);
-        sessionStorage.setItem("libretaLaboratorio.resumeOnce", JSON.stringify(draft));
-      }
+      const draft = backup ? await ReviewCrypto.open(privateKey, backup) : matchingDraft;
+      if (draft) sessionStorage.setItem("libretaLaboratorio.resumeOnce", JSON.stringify(draft));
       if (matchingDraft) sessionStorage.removeItem(session);
       if (backup) await recoveryStore(store => store.delete(lock.id));
       if (read()?.id === lock.id) localStorage.removeItem(key);
@@ -167,5 +131,5 @@ const NotebookLock = (() => {
     }
   });
 
-  return { stop, get locked() { return Boolean(current); } };
+  return { get locked() { return Boolean(current); } };
 })();

@@ -293,62 +293,6 @@ const sectionInputs = {
   dpReferences: document.getElementById("section-dpReferences")
 };
 
-const monitoredFields = new Set(Object.values(sectionInputs).filter(field =>
-  !field.hidden && !/references$/i.test(field.id)
-));
-monitoredFields.add(elements.experimentalSetupDescription);
-const observedLengths = new Map();
-let detectWriting = WritingGuard.createDetector();
-let scanTimer;
-let repeatingField = null;
-
-function resetWritingMonitor() {
-  detectWriting = WritingGuard.createDetector();
-  repeatingField = null;
-  monitoredFields.forEach(field => observedLengths.set(field, field.value.length));
-}
-
-function pauseForReview(reason) {
-  clearInterval(scanTimer);
-  clearInterval(state.intervalTimer);
-  clearTimeout(state.idleTimer);
-  state.pendingSave = false;
-  state.status = "Submitted";
-  try {
-    NotebookLock.stop(reason, { ...collectReport(), status: "Draft" });
-  } finally {
-    // An outstanding save or PDF request must never complete in this session.
-    state.reportId = "";
-  }
-}
-
-function inspectWriting(field, event) {
-  const added = field.value.length - observedLengths.get(field);
-  observedLengths.set(field, field.value.length);
-  // Periodic scans with no changes are not writing events. Real corrections break a run.
-  if (!event && added === 0) return false;
-  const reason = detectWriting({
-    now: performance.now(), added, field: field.id, trusted: event?.isTrusted,
-    silent: !event, automated: navigator.webdriver === true,
-    exempt: event?.isTrusted && (event.isComposing || field === repeatingField ||
-      /Composition|historyUndo|historyRedo|insertReplacement|insertFromPaste|insertFromDrop/i.test(event.inputType))
-  });
-  if (!reason) return false;
-  event?.stopImmediatePropagation();
-  if (event && added > 2) field.value = field.dataset.safeTypedValue ?? "";
-  pauseForReview(reason);
-  return true;
-}
-
-function checkReportChanges() {
-  if (NotebookLock.locked) return true;
-  if (state.programmaticUpdate) return false;
-  for (const field of monitoredFields) {
-    if (inspectWriting(field)) return true;
-  }
-  return false;
-}
-
 init();
 
 function init() {
@@ -430,8 +374,6 @@ function init() {
       statusMessage: "New blank report started automatically."
     });
   }
-  scanTimer = setInterval(checkReportChanges, 1000);
-  document.getElementById("writingMonitorStatus").textContent = "Writing monitor active · v4";
   renderProgramUI();
   updateStatusBadge();
   setFormLocked(state.status === "Submitted");
@@ -576,7 +518,6 @@ function renderExperimentalSetup() {
   state.setupDiagram = diagram;
   elements.experimentalSetupTitle.value = diagram.title;
   elements.experimentalSetupDescription.value = diagram.description;
-  observedLengths.set(elements.experimentalSetupDescription, diagram.description.length);
   elements.experimentalSetupTitle.dataset.safeTypedValue = diagram.title;
   elements.experimentalSetupDescription.dataset.safeTypedValue = diagram.description;
   if (diagram.dataUrl) {
@@ -1287,7 +1228,6 @@ function attachInputListeners() {
   [sectionInputs.materials, sectionInputs.dpMaterials].forEach(field => {
     const update = (value, caret = value.length) => {
       field.value = value;
-      observedLengths.set(field, value.length);
       field.dataset.safeTypedValue = value;
       field.setSelectionRange(caret, caret);
       persistLocalBackup();
@@ -1318,7 +1258,6 @@ function attachInputListeners() {
   [sectionInputs.procedure, sectionInputs.dpProcedure].forEach(field => {
     const update = (value, caret = value.length) => {
       field.value = value;
-      observedLengths.set(field, value.length);
       field.dataset.safeTypedValue = value;
       field.setSelectionRange(caret, caret);
       persistLocalBackup();
@@ -3039,12 +2978,6 @@ function downloadEssay() {
 }
 
 function attachRestrictions() {
-  // Holding a key down can exceed the typing threshold without automation.
-  document.addEventListener("keydown", event => {
-    if (event.isTrusted) repeatingField = event.repeat ? event.target : null;
-  }, true);
-  document.addEventListener("keyup", () => { repeatingField = null; }, true);
-  window.addEventListener("blur", () => { repeatingField = null; });
   const isReferenceLinkField = (target) =>
     target instanceof HTMLInputElement && target.dataset.allowPaste === "true";
   const isEssayReferencesField = (target) => target === elements.essayReferences;
@@ -3137,8 +3070,6 @@ function attachRestrictions() {
   document.addEventListener("input", (event) => {
     if (state.programmaticUpdate || NotebookLock.locked) return;
     const field = event.target;
-    const monitored = monitoredFields.has(field);
-    if (monitored && inspectWriting(field, event)) return;
     if (event.isComposing) return;
     if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || field.readOnly || field.type === "date" || field.type === "file") return;
     const previous = field.dataset.safeTypedValue ?? "";
@@ -3153,7 +3084,6 @@ function attachRestrictions() {
     const unexplainedBulkInsertion = insertedCount > 2;
     if (prohibitedInput || unexplainedBulkInsertion) {
       field.value = previous;
-      if (monitored) observedLengths.set(field, previous.length);
       state.blockedAttempts += 1;
       if (isEssayField(field)) state.essayBlockedAttempts += 1;
       persistLocalBackup();
@@ -3649,7 +3579,6 @@ function applyReportToUI(report) {
   renderProgramUI();
   updateStatusBadge();
   setFormLocked(state.status === "Submitted");
-  resetWritingMonitor();
   state.programmaticUpdate = false;
   maybeStartTimerFromStudentName();
 }
@@ -3750,7 +3679,7 @@ function sanitizeServerErrorMessage(message) {
 }
 
 async function saveDraft(trigger) {
-  if (checkReportChanges()) return;
+  if (NotebookLock.locked) return;
   if (state.status === "Submitted") {
     return;
   }
@@ -3821,7 +3750,7 @@ async function saveDraft(trigger) {
 }
 
 async function submitFinalReport() {
-  if (checkReportChanges()) return;
+  if (NotebookLock.locked) return;
   if (state.imageUploadPending) {
     elements.saveState.textContent = "Wait for your images to finish uploading.";
     return;
