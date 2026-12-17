@@ -3,6 +3,7 @@ const NotebookLock = (() => {
   const key = "libretaLaboratorio.reviewLock.v1";
   const saved = "libretaLaboratorio.draft";
   const session = "libretaLaboratorio.currentSession";
+  const recoveredAccess = "libretaLaboratorio.recoveredAccess";
   const entry = document.getElementById("notebookEntry");
   const workspace = document.getElementById("notebookWorkspace");
   const review = document.getElementById("notebookReview");
@@ -139,7 +140,14 @@ const NotebookLock = (() => {
       if (draft) sessionStorage.setItem("libretaLaboratorio.resumeOnce", JSON.stringify(draft));
       if (matchingDraft) sessionStorage.removeItem(session);
       if (backup) await recoveryStore(store => store.delete(lock.id));
-      if (read()?.id === lock.id) localStorage.removeItem(key);
+      if (read()?.id !== lock.id) return synchronize();
+      sessionStorage.setItem(recoveredAccess, "yes");
+      try {
+        localStorage.removeItem(key);
+      } catch (error) {
+        sessionStorage.removeItem(recoveredAccess);
+        throw error;
+      }
       location.reload();
     } catch {
       error.textContent = "Unable to release this notebook. Check browser storage and try again.";
@@ -149,5 +157,11 @@ const NotebookLock = (() => {
     }
   });
 
-  return { stop, get locked() { return Boolean(current); } };
+  function consumeRecoveredAccess() {
+    if (sessionStorage.getItem(recoveredAccess) !== "yes") return false;
+    sessionStorage.removeItem(recoveredAccess);
+    return true;
+  }
+
+  return { stop, consumeRecoveredAccess, get locked() { return Boolean(current); } };
 })();

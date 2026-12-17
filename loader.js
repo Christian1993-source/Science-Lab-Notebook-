@@ -27,7 +27,7 @@
     }
   }
   if (NotebookLock.locked) return;
-  await waitForNotebookAccess();
+  if (!NotebookLock.consumeRecoveredAccess()) await waitForNotebookAccess();
   if (NotebookLock.locked) return;
   document.getElementById("notebookEntry").remove();
   const workspace = document.getElementById("notebookWorkspace");
