@@ -1190,10 +1190,8 @@ textarea {
 }
 
 #reviewForm { width: min(100%, 490px); line-height: 1.5; }
-#reviewForm h1 { font-size: clamp(1.6rem, 5vw, 2rem); line-height: 1.14; }
+#reviewForm h1 { margin-bottom: 1.25rem; font-size: clamp(1.6rem, 5vw, 2rem); line-height: 1.14; }
 .review-kicker { margin: 0 0 .75rem; font-weight: 700; font-size: .875rem; color: #96350e; }
-.review-evidence { padding: .85rem 1rem; background: #fff1db; border-left: 4px solid #ac4d13; color: #69320e; }
-.review-evidence small { display: block; margin-top: .25rem; font-size: .875rem; }
 .review-context { font-size: .9375rem; color: #425b65; }
 
 .entry-review-note {

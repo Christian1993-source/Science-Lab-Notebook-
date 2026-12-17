@@ -38,13 +38,6 @@ const NotebookLock = (() => {
     workspace.hidden = true;
     workspace.inert = true;
     review.hidden = false;
-    document.getElementById("reviewReason").textContent =
-      Object.hasOwn(WritingGuard.reasons, lock.reason)
-        ? WritingGuard.reasons[lock.reason]
-        : "A teacher must review this session.";
-    document.getElementById("reviewTime").textContent = Number.isFinite(lock.at)
-      ? new Date(lock.at).toLocaleString("en-US", {timeZone: "America/Puerto_Rico"}) + " (Puerto Rico)"
-      : "";
     password.value = "";
     controls.hidden = holdingOtherReport;
     otherNotice.hidden = !holdingOtherReport;
