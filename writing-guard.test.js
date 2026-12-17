@@ -96,7 +96,7 @@ function sectionRun(gap, correction = false) {
     now += gap;
     if (correction) record({now, added: -1, trusted: true, field});
     for (let i = 0; i < chars; i++) {
-      now += [33, 96, 41, 112][i%4];
+      now += [69, 110, 83, 122][i%4];
       const reason = record({now, added: 1, trusted: true, field});
       if (reason) return reason;
     }
@@ -117,10 +117,10 @@ test("sustained high speed is distinct from short bursts or slower writing", () 
 test("rapid writing can trigger in any report field by itself", () => {
   for (const field of ["section-researchQuestion", "section-dpResearchQuestion", "section-conclusion", {}]) {
     const record = createDetector();
-    for (let i = 0; i < 69; i++) {
+    for (let i = 0; i < 44; i++) {
       assert.equal(record({now: i * 60, added: 1, trusted: true, field}), null);
     }
-    assert.equal(record({now: 69 * 60, added: 1, trusted: true, field}), "field");
+    assert.equal(record({now: 44 * 60, added: 1, trusted: true, field}), "field");
     const typingWithPauses = createDetector();
     for (let i = 0; i < 135; i++) {
       assert.equal(typingWithPauses({now: i * 60 + Math.floor(i / 40) * 1600, added: 1, trusted: true, field}), null);

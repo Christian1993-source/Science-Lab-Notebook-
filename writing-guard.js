@@ -59,7 +59,7 @@
         }
         for (const [id, count] of fields) {
           total += count;
-          if (field && id === field && t > sec - 5) currentField += count;
+          if (field && id === field && t > sec - 4) currentField += count;
           if (id && t > sec - 25) counts.set(id, (counts.get(id) || 0) + count);
         }
       }
@@ -68,7 +68,7 @@
         if (count >= 25) substantial++;
         across += count;
       }
-      if (currentField >= 70) return "field";
+      if (currentField >= 45) return "field";
       if (across >= 200 && substantial >= 3) return "sections";
       if (total >= 330) return "sustained";
       return null;

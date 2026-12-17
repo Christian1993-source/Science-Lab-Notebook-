@@ -438,7 +438,7 @@ function init() {
     });
   }
   scanTimer = setInterval(checkReportChanges, 1000);
-  document.getElementById("writingMonitorStatus").textContent = "Writing monitor active · v5";
+  document.getElementById("writingMonitorStatus").textContent = "Writing monitor active · v6";
   renderProgramUI();
   updateStatusBadge();
   setFormLocked(state.status === "Submitted");
