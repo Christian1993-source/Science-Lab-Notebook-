@@ -8,13 +8,13 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Science Lab Notebook</title>
-    <meta name="notebook-release" content="20261216-review-10" />
+    <meta name="notebook-release" content="20261217-simulator-browser" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20260914-chemistry-favicon-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20260914-chemistry-favicon-1" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20260914-chemistry-favicon-1" />
     <link rel="mask-icon" href="safari-pinned-tab.svg?v=20260914-chemistry-favicon-1" color="#0f8f8d" />
     <link rel="stylesheet" href="styles.css?v=20261216-review-10" />
-    <link rel="stylesheet" href="atlas.css?v=20261217-simulator-units" />
+    <link rel="stylesheet" href="atlas.css?v=20261217-simulator-browser" />
   </head>
   <body class="program-myp">
     <main class="notebook-entry" id="notebookEntry" aria-labelledby="notebookEntryTitle">
@@ -43,6 +43,67 @@
       </form>
     </main>
     <div class="page-shell" id="notebookWorkspace" hidden>
+      <section class="card" id="simulatorsView" aria-labelledby="simulatorsTitle" hidden>
+        <div class="section-heading">
+          <h2 id="simulatorsTitle" tabindex="-1">Simulators</h2>
+          <button id="closeSimulators" class="btn btn-secondary" type="button">Back to Notebook</button>
+        </div>
+        <div class="simulator-subjects" role="group" aria-label="Simulator subjects">
+          <button id="physicsSimulatorsTab" class="btn btn-secondary" type="button" aria-expanded="false" aria-controls="physicsSimulators">Physics</button>
+          <button id="chemistrySimulatorsTab" class="btn btn-secondary" type="button" aria-expanded="false" aria-controls="chemistrySimulators">Chemistry</button>
+        </div>
+        <section id="physicsSimulators" aria-labelledby="physicsSimulatorsTab" hidden>
+        <details class="simulator-unit" name="physics-unit">
+          <summary>A. Space, time and motion</summary>
+          <ul>
+            <li>A.1 Kinematics</li>
+            <li>A.2 Forces and momentum</li>
+            <li>A.3 Work, energy and power</li>
+          </ul>
+        </details>
+        <details class="simulator-unit" name="physics-unit">
+          <summary>B. The particulate nature of matter</summary>
+          <ul>
+            <li>B.1 Thermal energy transfers</li>
+            <li>B.2 Greenhouse effect</li>
+            <li>B.3 Gas laws</li>
+            <li>B.5 Current and circuits</li>
+          </ul>
+        </details>
+        <details class="simulator-unit" name="physics-unit">
+          <summary>C. Wave behaviour</summary>
+          <ul>
+            <li>C.1 Simple harmonic motion</li>
+            <li>C.2 Wave model</li>
+            <li>C.3 Wave phenomena</li>
+            <li>C.4 Standing waves and resonance</li>
+            <li>C.5 Doppler effect</li>
+          </ul>
+        </details>
+        <details class="simulator-unit" name="physics-unit">
+          <summary>D. Fields</summary>
+          <ul>
+            <li>D.1 Gravitational fields
+              <a class="guide-choice" href="https://cavendish-earth-physics-lab.cjmercado1993.chatgpt.site/" target="_blank" rel="noopener noreferrer" aria-label="Cavendish Experiment (opens in a new tab)"><span class="guide-pdf-badge">SIM</span><span><strong>Cavendish Experiment</strong><small>Weighing the Earth · Manual or narrated investigation</small></span><span aria-hidden="true">↗</span></a>
+            </li>
+            <li>D.2 Electric and magnetic fields</li>
+            <li>D.3 Motion in electromagnetic fields</li>
+          </ul>
+        </details>
+        <details class="simulator-unit" name="physics-unit">
+          <summary>E. Nuclear and quantum physics</summary>
+          <ul>
+            <li>E.1 Structure of the atom</li>
+            <li>E.3 Radioactive decay</li>
+            <li>E.4 Fission</li>
+            <li>E.5 Fusion and stars</li>
+          </ul>
+        </details>
+        </section>
+        <section id="chemistrySimulators" aria-labelledby="chemistrySimulatorsTab" hidden>
+          <p>No simulators yet.</p>
+        </section>
+      </section>
       <header class="hero main-hero">
         <div class="hero-content">
           <h1 class="brand-title" tabindex="-1">
@@ -111,61 +172,10 @@
             <a class="guide-choice" href="https://christian1993-source.github.io/Mr.-Mercado-Scatter-Plot-Error-Bars-Graph-Lab/" target="_blank" rel="noopener noreferrer" aria-label="Open Scatter Plot and Error Bars Graph Lab (opens in a new tab)"><span class="guide-pdf-badge">APP</span><span><strong>Open Graph Lab</strong><small>Enter data, create a graph, and download it</small></span><span aria-hidden="true">↗</span></a>
           </section>
         </section>
-        <section class="card lab-guides" aria-labelledby="simulatorsTitle">
-          <h2 id="simulatorsTitle">Simulators</h2>
-          <section aria-labelledby="physicsSimulatorsTitle">
-            <h3 id="physicsSimulatorsTitle">Physics</h3>
-            <details class="simulator-unit">
-              <summary>A. Space, time and motion</summary>
-              <ul>
-                <li>A.1 Kinematics</li>
-                <li>A.2 Forces and momentum</li>
-                <li>A.3 Work, energy and power</li>
-              </ul>
-            </details>
-            <details class="simulator-unit">
-              <summary>B. The particulate nature of matter</summary>
-              <ul>
-                <li>B.1 Thermal energy transfers</li>
-                <li>B.2 Greenhouse effect</li>
-                <li>B.3 Gas laws</li>
-                <li>B.5 Current and circuits</li>
-              </ul>
-            </details>
-            <details class="simulator-unit">
-              <summary>C. Wave behaviour</summary>
-              <ul>
-                <li>C.1 Simple harmonic motion</li>
-                <li>C.2 Wave model</li>
-                <li>C.3 Wave phenomena</li>
-                <li>C.4 Standing waves and resonance</li>
-                <li>C.5 Doppler effect</li>
-              </ul>
-            </details>
-            <details class="simulator-unit">
-              <summary>D. Fields</summary>
-              <ul>
-                <li>D.1 Gravitational fields
-                  <a class="guide-choice" href="https://cavendish-earth-physics-lab.cjmercado1993.chatgpt.site/" target="_blank" rel="noopener noreferrer" aria-label="Cavendish Experiment (opens in a new tab)"><span class="guide-pdf-badge">SIM</span><span><strong>Cavendish Experiment</strong><small>Weighing the Earth · Manual or narrated investigation</small></span><span aria-hidden="true">↗</span></a>
-                </li>
-                <li>D.2 Electric and magnetic fields</li>
-                <li>D.3 Motion in electromagnetic fields</li>
-              </ul>
-            </details>
-            <details class="simulator-unit">
-              <summary>E. Nuclear and quantum physics</summary>
-              <ul>
-                <li>E.1 Structure of the atom</li>
-                <li>E.3 Radioactive decay</li>
-                <li>E.4 Fission</li>
-                <li>E.5 Fusion and stars</li>
-              </ul>
-            </details>
-          </section>
-          <section aria-labelledby="chemistrySimulatorsTitle">
-            <h3 id="chemistrySimulatorsTitle">Chemistry</h3>
-            <p>No simulators yet.</p>
-          </section>
+        <section class="card lab-guides" aria-label="Simulators">
+          <button id="openSimulators" class="guide-choice" type="button" aria-controls="simulatorsView">
+            <strong>Simulators</strong>
+          </button>
         </section>
         <section class="card lab-guides" aria-labelledby="practiceLaunchTitle">
           <p class="eyebrow">Practice by topic</p>
@@ -538,6 +548,7 @@
     <script src="review-crypto.js?v=20261216-review-10"></script>
     <script src="review-key.js?v=20261216-review-10"></script>
     <script src="notebook-lock.js?v=20261216-review-10"></script>
+    <script src="simulators.js?v=20261217-simulator-browser"></script>
     <script src="loader.js?v=20261216-review-10"></script>
   </body>
 </html>

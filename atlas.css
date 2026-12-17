@@ -179,6 +179,9 @@ body.program-dp {
 .guide-choice { box-sizing: border-box; text-decoration: none; }
 .guide-choice:focus-visible { outline: 3px solid var(--atlas-teal); outline-offset: 3px; }
 
+.page-shell.simulators-open > :not(#simulatorsView) { display: none; }
+.simulator-subjects { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+.simulator-subjects button[aria-expanded="true"] { background: var(--accent-strong); color: #fff; }
 .simulator-unit { border-top: 1px solid #b9d1c9; }
 .simulator-unit summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
 .simulator-unit ul { margin: 0 0 12px; padding-inline-start: 22px; }
