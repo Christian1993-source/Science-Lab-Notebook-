@@ -406,15 +406,6 @@ svg {
 .challenge .toolbar {
   padding: 4px 0;
 }
-.challenge textarea {
-  width: 100%;
-  font: inherit;
-  border: 1px solid #b6cbd4;
-  border-radius: 8px;
-  padding: 10px;
-  margin: 10px 0;
-  resize: vertical;
-}
 .challenge section {
   border-top: 1px solid #dbe4e8;
   margin-top: 18px;
@@ -437,14 +428,27 @@ svg {
   border-radius: 8px;
   padding: 12px;
 }
-.travelling {
-  animation: travel linear;
+.challenge .toolbar {
+  margin: 10px 0;
 }
-@keyframes travel {
-  from {
-    transform: translateX(160px);
-  }
-  to {
-    transform: translateX(-160px);
-  }
+.challenge .volume {
+  max-width: 180px;
+  margin: 0;
+}
+.challenge svg {
+  touch-action: none;
+  user-select: none;
+}
+.challenge .metrics {
+  padding: 10px 0;
+}
+.challenge .metrics strong {
+  font-size: clamp(17px, 2vw, 24px);
+}
+.challenge .metrics div {
+  padding-left: 8px;
+}
+.challenge section small {
+  display: block;
+  margin-top: 12px;
 }

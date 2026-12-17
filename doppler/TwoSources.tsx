@@ -1,16 +1,109 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
-export function TwoSources() {
-  const [choice, choose] = useState<number | null>(null);
-  const [speed, setSpeed] = useState(20);
-  const [checked, check] = useState(false);
-  const [running, run] = useState(false);
-  const a = choice ?? 440;
-  const b = 980 - a;
-  const heardA = (a * (343 + speed)) / 343;
-  const heardB = (b * (343 - speed)) / 343;
+const a = 440,
+  b = 540,
+  c = 343;
+const matchSpeed = (c * (b - a)) / (a + b);
+const limit = (x: number) => Math.max(-215, Math.min(215, x));
+
+function speaker(context: AudioContext, side: number) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const pan = context.createStereoPanner();
+  pan.pan.value = side;
+  gain.gain.value = 0;
+  oscillator.connect(gain).connect(pan).connect(context.destination);
+  oscillator.start();
+  return { oscillator, gain, pan };
+}
+
+export function TwoSources({ context }: { context: AudioContext }) {
+  const [speed, setSpeed] = useState(matchSpeed);
+  const [position, setPosition] = useState(110);
+  const [running, run] = useState(true);
+  const [sound, enable] = useState(true);
+  const [listen, select] = useState("Both");
+  const [volume, setVolume] = useState(18);
+  const [emitted, setEmitted] = useState(false);
+  const [phase, setPhase] = useState(0);
+  const tones = useRef<ReturnType<typeof speaker>[]>([]);
+  const drag = useRef<{ offset: number; x: number; time: number } | null>(null);
+  const location = useRef(110);
+  const heardA = a * (1 + speed / c);
+  const heardB = b * (1 - speed / c);
   const gap = Math.abs(heardA - heardB);
   const matched = gap < 0.001;
+  const atEnd = position * Math.sign(speed) <= -215;
+  function place(x: number) {
+    location.current = limit(x);
+    setPosition(location.current);
+  }
+  useEffect(() => {
+    const pair = [speaker(context, -0.85), speaker(context, 0.85)];
+    tones.current = pair;
+    return () => {
+      for (const tone of pair) {
+        tone.oscillator.stop();
+        tone.pan.disconnect();
+      }
+    };
+  }, [context]);
+  useEffect(() => {
+    tones.current.forEach(({ oscillator, gain }, i) => {
+      const hz = emitted ? (i ? b : a) : i ? heardB : heardA;
+      const audible =
+        sound && (listen === "Both" || listen === (i ? "B" : "A"));
+      oscillator.frequency.setTargetAtTime(hz, context.currentTime, 0.008);
+      gain.gain.setTargetAtTime(
+        audible ? volume * 0.002 : 0,
+        context.currentTime,
+        0.012,
+      );
+    });
+  }, [sound, listen, volume, emitted, heardA, heardB, context]);
+  const velocity = useRef(speed);
+  velocity.current = speed;
+  useEffect(() => {
+    if (!running) return;
+    let frame = 0,
+      last = performance.now();
+    function animate(now: number) {
+      const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
+      last = now;
+      setPhase((t) => t + dt);
+      if (!drag.current) {
+        place(location.current - velocity.current * dt);
+        if (location.current * Math.sign(velocity.current) <= -215) {
+          run(false);
+          return;
+        }
+      }
+      frame = requestAnimationFrame(animate);
+    }
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [running]);
+  function pointerX(e: React.PointerEvent<SVGGElement>) {
+    const rect = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    return ((e.clientX - rect.left) * 720) / rect.width - 360;
+  }
+  function move(e: React.PointerEvent<SVGGElement>) {
+    const start = drag.current;
+    if (!start) return;
+    const x = limit(pointerX(e) - start.offset);
+    place(x);
+    const elapsed = e.timeStamp - start.time;
+    if (elapsed >= 16) {
+      const measured = ((start.x - x) * 1000) / elapsed;
+      setSpeed(Math.round(Math.max(-60, Math.min(60, measured))));
+      start.x = x;
+      start.time = e.timeStamp;
+    }
+  }
+  function adjust(v: number) {
+    setSpeed(v);
+    if (location.current * Math.sign(v) <= -215) place(0);
+  }
   return (
     <article className="challenge">
       <h2>Two sources, one pitch</h2>
@@ -20,9 +113,51 @@ export function TwoSources() {
         stationary sources emit sound at 440 Hz and 540 Hz. The driver hears
         both sounds at the same frequency.
       </p>
+      <b>(b) (i) Explain which frequency is emitted by source A. [1]</b>
+      <div className="toolbar">
+        <button
+          className="primary"
+          onClick={() => {
+            if (atEnd) place(0);
+            run(!running);
+          }}
+        >
+          {running ? "Pause" : atEnd ? "Replay" : "Play"}
+        </button>
+        <button
+          aria-pressed={sound}
+          onClick={() => {
+            void context.resume();
+            enable(!sound);
+          }}
+        >
+          {sound ? "Sound on" : "Sound off"}
+        </button>
+        <div className="segments">
+          {["A", "Both", "B"].map((name) => (
+            <button
+              key={name}
+              aria-label={name === "Both" ? "Both sources" : "Source " + name}
+              aria-pressed={listen === name}
+              onClick={() => select(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <label className="volume">
+          Volume{" "}
+          <input
+            aria-label="Source volume"
+            type="range"
+            value={volume}
+            onChange={(e) => setVolume(+e.target.value)}
+          />
+        </label>
+      </div>
       <svg
         viewBox="0 0 720 165"
-        aria-label="Car moving left toward source A and away from source B"
+        aria-label="Draggable car between two stationary speakers"
         role="img"
       >
         <rect width="720" height="165" rx="14" fill="#e2f2f3" />
@@ -53,141 +188,178 @@ export function TwoSources() {
             <circle cy="80" r="9" fill="white" />
             <g
               transform={i ? "scale(-1 1)" : undefined}
-              stroke="currentColor"
-              color={i ? "#a83430" : "#006c71"}
-              strokeWidth="3"
               fill="none"
+              stroke={i ? "#a83430" : "#006c71"}
+              strokeWidth="2"
             >
-              <path d="M25 62Q37 80 25 98 M35 55Q52 80 35 105 M46 48Q68 80 46 112" />
+              {Array.from({ length: 29 }, (_, j) => {
+                const r =
+                  22 +
+                  ((j + (((phase * (i ? b : a)) / 32) % 1)) * c * 32) /
+                    (i ? b : a);
+                return (
+                  <path
+                    key={j}
+                    opacity={
+                      Math.min(1, Math.max(0, (560 - r) / 60)) *
+                      (0.55 - r / 1500)
+                    }
+                    d={`M${r} 49 q12 31 0 62`}
+                  />
+                );
+              })}
             </g>
-            {choice && (
-              <text y="158" fontSize="15" textAnchor="middle">
-                {i ? b : a} Hz
-              </text>
-            )}
+            <text y="158" fontSize="16" fontWeight="bold" textAnchor="middle">
+              {i ? b : a} Hz
+            </text>
           </g>
         ))}
         <g
-          className={running ? "travelling" : ""}
-          style={{ animationDuration: speed ? 220 / speed + "s" : "0s" }}
-          onAnimationEnd={() => run(false)}
+          transform={"translate(" + position + " 0)"}
+          style={{ cursor: "grab", touchAction: "none" }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = {
+              offset: pointerX(e) - position,
+              x: position,
+              time: e.timeStamp,
+            };
+            run(false);
+          }}
+          onPointerMove={move}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
         >
-          <path
-            d="M401 38H319l11 -7m-11 7 11 7"
-            stroke="#163749"
-            strokeWidth="3"
-            fill="none"
-          />
+          <rect x="289" y="4" width="142" height="124" fill="transparent" />
+          {speed !== 0 && (
+            <path
+              d="M401 38H319l11 -7m-11 7 11 7"
+              transform={speed < 0 ? "translate(720 0) scale(-1 1)" : undefined}
+              stroke="#163749"
+              strokeWidth="3"
+              fill="none"
+            />
+          )}
           <text x="360" y="26" textAnchor="middle" fontSize="16">
-            {speed} m/s
+            {Math.abs(speed)} m/s
           </text>
-          <path
-            d="M291 112V96Q291 88 303 86L326 82L346 60Q350 56 357 56H396Q402 56 406 63L422 84Q427 88 427 95V112Z"
-            fill="#f4a622"
-            stroke="#633f21"
-            strokeWidth="2"
-          />
-          <path
-            d="M336 81L353 62H370V81ZM375 62H396L408 81H375Z"
-            fill="#234961"
-          />
-          <rect x="293" y="93" width="12" height="6" rx="2" fill="white" />
-          {[319, 400].map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="113" r="13" fill="#172e40" />
-              <circle cx={x} cy="113" r="6" fill="#d4e4ef" />
-            </g>
-          ))}
+          <g transform={speed < 0 ? "translate(720 0) scale(-1 1)" : undefined}>
+            <path
+              d="M291 112V96Q291 88 303 86L326 82L346 60Q350 56 357 56H396Q402 56 406 63L422 84Q427 88 427 95V112Z"
+              fill="#f4a622"
+              stroke="#633f21"
+              strokeWidth="2"
+            />
+            <path
+              d="M336 81L353 62H370V81ZM375 62H396L408 81H375Z"
+              fill="#234961"
+            />
+            <rect x="293" y="93" width="12" height="6" rx="2" fill="white" />
+            {[319, 400].map((x) => (
+              <g key={x}>
+                <circle cx={x} cy="113" r="13" fill="#172e40" />
+                <circle cx={x} cy="113" r="6" fill="#d4e4ef" />
+              </g>
+            ))}
+          </g>
         </g>
       </svg>
-      <small>Diagram not to scale · Speed of sound = 343 m/s</small>
-      <h3>(b) (i) Explain which frequency is emitted by source A. [1]</h3>
-      <div className="toolbar">
-        {[440, 540].map((f) => (
-          <button
-            key={f}
-            aria-pressed={choice === f}
-            onClick={() => {
-              choose(f);
-              check(false);
-            }}
-          >
-            {f} Hz
-          </button>
-        ))}
+      <div className="metrics">
+        <div>
+          <small>Driver hears A</small>
+          <strong>{heardA.toFixed(2)} Hz</strong>
+        </div>
+        <div>
+          <small>Driver hears B</small>
+          <strong>{heardB.toFixed(2)} Hz</strong>
+        </div>
+        <div>
+          <small>{matched ? "Difference · Equal pitch" : "Difference"}</small>
+          <strong>{gap.toFixed(2)} Hz</strong>
+        </div>
       </div>
-      <textarea
-        aria-label="Your explanation"
-        rows={2}
-        placeholder="Explain how the driver’s motion changes each pitch."
+      <div className="row">
+        <label htmlFor="carSpeed">
+          <b>
+            {speed === 0
+              ? "At rest"
+              : Math.abs(speed) + " m/s toward " + (speed > 0 ? "A" : "B")}
+          </b>
+        </label>
+        <button
+          onClick={() => {
+            adjust(matchSpeed);
+            place(110);
+            setEmitted(false);
+            select("Both");
+            run(true);
+          }}
+        >
+          Match pitches
+        </button>
+      </div>
+      <input
+        id="carSpeed"
+        aria-label="Car velocity"
+        type="range"
+        min="-60"
+        max="60"
+        value={-speed}
+        onChange={(e) => adjust(-Number(e.target.value))}
       />
-      <button
-        className="primary"
-        disabled={!choice}
-        onClick={() => check(true)}
-      >
-        Check frequency
-      </button>
-      {checked && (
-        <p role="status">
-          {choice === 440
-            ? "Correct. The driver approaches A, so its pitch rises, and moves away from B, so its pitch falls. They can meet only if A emits the lower frequency, 440 Hz."
-            : "Try again. Approaching A raises its pitch. If A already emits the higher frequency, what happens to the gap?"}
+      <div className="row">
+        <small>← 60 m/s</small>
+        <button onClick={() => adjust(0)}>Stop car</button>
+        <small>60 m/s →</small>
+      </div>
+      <p>
+        Drag the car to set its direction and speed. Release to freeze the
+        readings. Press Play to continue.
+      </p>
+      <div className="segments">
+        <button aria-pressed={!emitted} onClick={() => setEmitted(false)}>
+          What the driver hears
+        </button>
+        <button aria-pressed={emitted} onClick={() => setEmitted(true)}>
+          Original sounds
+        </button>
+      </div>
+      <p role="status">
+        {matched
+          ? "Both sounds reach the driver at 484.90 Hz."
+          : speed === 0
+            ? "At rest, the driver hears the original frequencies."
+            : speed > 0
+              ? "The driver approaches A and moves away from B."
+              : "The driver approaches B and moves away from A."}
+      </p>
+      <section>
+        <h3>Answer · Source A emits 440 Hz</h3>
+        <p>
+          In the problem, the car moves toward A, raising its perceived
+          frequency, and away from B, lowering its perceived frequency. For the
+          two pitches to meet, A must emit the lower frequency.
         </p>
-      )}
-      {choice && (
-        <section>
-          <h3>Find the speed that makes both pitches equal</h3>
-          <div className="row">
-            <label htmlFor="carSpeed">Car speed · {speed} m/s</label>
-            <button disabled={!speed} onClick={() => run(!running)}>
-              {running ? "Stop" : "Run car"}
-            </button>
-          </div>
-          <input
-            id="carSpeed"
-            type="range"
-            min="0"
-            max="60"
-            value={speed}
-            onChange={(e) => {
-              run(false);
-              setSpeed(+e.target.value);
-            }}
-          />
-          <div className="metrics">
-            <div>
-              <small>Heard from A</small>
-              <strong>{heardA.toFixed(2)} Hz</strong>
-            </div>
-            <div>
-              <small>Heard from B</small>
-              <strong>{heardB.toFixed(2)} Hz</strong>
-            </div>
-            <div>
-              <small>Difference</small>
-              <strong>{gap.toFixed(2)} Hz</strong>
-            </div>
-          </div>
-          {matched && (
-            <p role="status">
-              Equal pitch! At {speed} m/s both sounds reach the driver at{" "}
-              {heardA.toFixed(2)} Hz.
-            </p>
-          )}
-          <details>
-            <summary>Show calculations</summary>
-            <p>
-              From A &nbsp; f′ = {a} × (343 + {speed}) / 343 ={" "}
-              {heardA.toFixed(2)} Hz
-            </p>
-            <p>
-              From B &nbsp; f′ = {b} × (343 − {speed}) / 343 ={" "}
-              {heardB.toFixed(2)} Hz
-            </p>
-          </details>
-        </section>
-      )}
+        <details>
+          <summary>Show calculations</summary>
+          <p>Taking motion toward A as positive, v = {speed} m/s.</p>
+          <p>
+            From A · 440 × (343 + ({speed})) / 343 = {heardA.toFixed(2)} Hz
+          </p>
+          <p>
+            From B · 540 × (343 − ({speed})) / 343 = {heardB.toFixed(2)} Hz
+          </p>
+          <p>
+            Equal pitch requires 440(343 + v) = 540(343 − v), giving v = 35 m/s
+            toward A.
+          </p>
+        </details>
+        <small>
+          Speed of sound = 343 m/s · Diagram not to scale · Each wavefront
+          represents 32 cycles.
+        </small>
+      </section>
     </article>
   );
 }

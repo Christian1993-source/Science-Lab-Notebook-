@@ -362,13 +362,17 @@ function App() {
             onClick={() => {
               play(false);
               setSound(false);
+              audio.current ??= makeAudio();
+              void audio.current.context.resume();
               showProblem(true);
             }}
           >
             Two Sources · IB Problem
           </button>
         </nav>
-        {problem && <TwoSources key={attempt} />}
+        {problem && (
+          <TwoSources key={attempt} context={audio.current!.context} />
+        )}
         <div className="layout" hidden={problem}>
           <div className="left">
             <article>
