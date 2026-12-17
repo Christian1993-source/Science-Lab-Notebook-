@@ -57,7 +57,7 @@
         for (const event of fieldEvents) {
           if (event.field === field) characters += event.added;
         }
-        if (characters >= 45) return "field";
+        if (characters >= 35) return "field";
       }
       const sec = Math.floor(now / 1000);
       const bin = recent.get(sec) || new Map();
