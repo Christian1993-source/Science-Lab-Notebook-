@@ -92,7 +92,7 @@ test("pauses, edits and composition interrupt continuous typing", () => {
 function sectionRun(gap, correction = false) {
   const record = createDetector();
   let now = 0;
-  for (const [field, chars] of [["question", 143], ["independent", 36], ["dependent", 59]]) {
+  for (const [field, chars] of [["question", 68], ["independent", 67], ["dependent", 69]]) {
     now += gap;
     if (correction) record({now, added: -1, trusted: true, field});
     for (let i = 0; i < chars; i++) {
@@ -112,4 +112,18 @@ test("sustained high speed is distinct from short bursts or slower writing", () 
   assert.equal(type(1410, 108), "sustained");
   assert.equal(type(465, 31), "sustained");
   assert.equal(type(310, 28), null);
+});
+
+test("rapid writing can trigger in any report field by itself", () => {
+  for (const field of ["section-researchQuestion", "section-dpResearchQuestion", "section-conclusion", {}]) {
+    const record = createDetector();
+    for (let i = 0; i < 69; i++) {
+      assert.equal(record({now: i * 60, added: 1, trusted: true, field}), null);
+    }
+    assert.equal(record({now: 69 * 60, added: 1, trusted: true, field}), "field");
+    const typingWithPauses = createDetector();
+    for (let i = 0; i < 135; i++) {
+      assert.equal(typingWithPauses({now: i * 60 + Math.floor(i / 40) * 1600, added: 1, trusted: true, field}), null);
+    }
+  }
 });

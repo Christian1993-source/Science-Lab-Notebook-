@@ -4,6 +4,7 @@
     scripted: "Repeated or large text changes sent by a script.",
     browser: "Writing activity in a browser reporting automation.",
     rapid: "Unusually rapid typing across the report.",
+    field: "Unusually fast, uninterrupted writing in a single report field.",
     sections: "Rapid writing across multiple report fields without pauses or corrections.",
     sustained: "Sustained high-speed writing without pauses or corrections.",
     continuous: "Sustained typing with unusually uniform timing and no pauses or corrections.",
@@ -49,7 +50,7 @@
       const bin = recent.get(sec) || new Map();
       bin.set(field, (bin.get(field) || 0) + 1);
       recent.set(sec, bin);
-      let total = 0;
+      let total = 0, currentField = 0;
       const counts = new Map();
       for (const [t, fields] of recent) {
         if (t <= sec - 30) {
@@ -58,6 +59,7 @@
         }
         for (const [id, count] of fields) {
           total += count;
+          if (field && id === field && t > sec - 5) currentField += count;
           if (id && t > sec - 25) counts.set(id, (counts.get(id) || 0) + count);
         }
       }
@@ -66,6 +68,7 @@
         if (count >= 25) substantial++;
         across += count;
       }
+      if (currentField >= 70) return "field";
       if (across >= 200 && substantial >= 3) return "sections";
       if (total >= 330) return "sustained";
       return null;

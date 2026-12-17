@@ -114,8 +114,18 @@ git commit -m "feat: science lab notebook with autosave and local PDF download"
 git push
 ```
 
-## Recuperación de informes pausados
+## Revisión de posible automatización en informes
 
-El detector automático está desactivado. Los informes pausados en una versión anterior se pueden recuperar con la clave docente. La copia permanece en el navegador. La opción de eliminar el informe desde esta pantalla se retiró.
+La versión de revisión detiene la edición y la descarga del informe cuando se activa una regla de `writing-guard.js`. Los umbrales son provisionales. Deben probarse con los métodos de entrada autorizados en clase. Un aviso no identifica una herramienta ni demuestra falta académica. El detector considera los campos de texto de las secciones del informe. Excluye los campos que permiten pegar enlaces, los datos personales, los ensayos y las actividades de práctica. Al cargar un ejemplo o restaurar un informe se actualiza el punto de partida.
 
-Para ejecutar las pruebas del código de detección retirado y de recuperación con Node 24, usar `node --test writing-guard.test.js`.
+Cada campo de texto del informe puede activar el bloqueo por sí solo si acumula 70 caracteres en 5 segundos sin una pausa de 1.5 segundos ni una corrección. El detector también comprueba la escritura rápida sin correcciones ni pausas de 1.5 segundos, aunque varíe el ritmo. Activa una revisión si se introducen 330 caracteres en 30 segundos, o 200 en 25 segundos repartidos entre al menos tres campos de 25 caracteres o más cada uno. Los contadores se mantienen en memoria. El aviso «Writing monitor active · v5» se muestra al iniciar el monitor.
+
+Para evaluar el ritmo, la libreta calcula la media y la variación de los intervalos entre inserciones simples. Una secuencia de al menos 40 segundos y 160 intervalos con un coeficiente de variación de hasta 0.18, o de al menos 90 segundos y 300 intervalos con un coeficiente de hasta 0.33, activa la revisión. Una pausa de 1.5 segundos, una corrección o una entrada exenta interrumpe la secuencia. Estas reglas son hipótesis de trabajo pendientes de validación en clase.
+
+La libreta guarda contadores por segundo, agregados y el tiempo del último cambio en memoria, sin historial de teclas. El bloqueo guarda en el perfil del navegador un identificador de incidente, el identificador aleatorio del informe, una hora y un motivo. La copia de recuperación se cifra en IndexedDB antes de retirar la sesión y el borrador local que corresponde al mismo informe. Si falla ese paso, se muestra un aviso y se conserva el trabajo previo. Las demás pestañas de la libreta quedan pausadas. Hay que dejarlas abiertas para conservar sus cambios.
+
+La clave docente permite restaurar el informe en la pestaña del desbloqueo. Después se vuelve a pedir la contraseña normal de la clase. Al restaurar, usar **Save Draft** antes de cerrar la pestaña. La clave docente se conserva fuera del repositorio. El archivo `review-key.js` contiene la clave pública y la privada cifrada. Cambiar el par de claves sin recuperar primero los informes pausados impediría abrirlos con la clave nueva.
+
+El sitio estático solo dispone de controles locales. El bloqueo no se extiende a otros perfiles, navegadores o equipos. Borrar los datos del sitio elimina también la copia de recuperación. La validación local no sustituye el control de acceso del servidor o la administración del equipo por la escuela.
+
+Para ejecutar las pruebas de simulación y recuperación con Node 24, usar `node --test writing-guard.test.js`.

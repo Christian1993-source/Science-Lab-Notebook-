@@ -39,7 +39,9 @@ const NotebookLock = (() => {
     workspace.inert = true;
     review.hidden = false;
     document.getElementById("reviewReason").textContent =
-      "This report was paused by a previous version of the notebook.";
+      Object.hasOwn(WritingGuard.reasons, lock.reason)
+        ? WritingGuard.reasons[lock.reason]
+        : "A teacher must review this session.";
     document.getElementById("reviewTime").textContent = Number.isFinite(lock.at)
       ? new Date(lock.at).toLocaleString("en-US", {timeZone: "America/Puerto_Rico"}) + " (Puerto Rico)"
       : "";
@@ -66,6 +68,29 @@ const NotebookLock = (() => {
       });
     } finally {
       db.close();
+    }
+  }
+
+  async function stop(reason, report) {
+    if (current) return;
+    const prior = read();
+    if (prior) return show(prior);
+    const lock = { id: crypto.randomUUID(), reportId: report.id, reason, at: Date.now(), saving: true };
+    show(lock);
+    try {
+      localStorage.setItem(key, JSON.stringify(lock));
+      const sealed = await ReviewCrypto.seal(reviewKey, lock.id, report);
+      await recoveryStore(store => store.put(sealed, lock.id));
+      if (read()?.id !== lock.id) return;
+      sessionStorage.removeItem(session);
+      if (JSON.parse(localStorage.getItem(saved))?.id === report.id) localStorage.removeItem(saved);
+      lock.saving = false;
+      localStorage.setItem(key, JSON.stringify(lock));
+      location.reload();
+    } catch {
+      // Don't discard the existing work if encryption or storage fails.
+      error.textContent = "Could not secure the review copy. Keep this tab open and contact your teacher.";
+      button.disabled = false;
     }
   }
 
@@ -131,5 +156,5 @@ const NotebookLock = (() => {
     }
   });
 
-  return { get locked() { return Boolean(current); } };
+  return { stop, get locked() { return Boolean(current); } };
 })();
