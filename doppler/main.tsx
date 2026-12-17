@@ -1,3 +1,4 @@
+import { TwoSources } from "./TwoSources";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { advance, measure, presets, setup, State } from "./physics";
@@ -191,6 +192,8 @@ function makeAudio() {
   return { context, tone, gain, harmonic, sirenGain };
 }
 function App() {
+  const [problem, showProblem] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [scenario, setScenario] = useState(1);
   const [s, set] = useState(() => setup(1));
   const [playing, play] = useState(false);
@@ -215,6 +218,7 @@ function App() {
     set(next);
   }
   function restart(i: number) {
+    showProblem(false);
     play(false);
     setScenario(i);
     history.current = [];
@@ -330,6 +334,10 @@ function App() {
         </div>
         <button
           onClick={() => {
+            if (problem) {
+              setAttempt((n) => n + 1);
+              return;
+            }
             restart(scenario);
             setSound(false);
             setSlow(false);
@@ -343,14 +351,25 @@ function App() {
           {presets.map((name, i) => (
             <button
               key={i}
-              aria-pressed={i === scenario}
+              aria-pressed={!problem && i === scenario}
               onClick={() => restart(i)}
             >
               {name}
             </button>
           ))}
+          <button
+            aria-pressed={problem}
+            onClick={() => {
+              play(false);
+              setSound(false);
+              showProblem(true);
+            }}
+          >
+            Two Sources · IB Problem
+          </button>
         </nav>
-        <div className="layout">
+        {problem && <TwoSources key={attempt} />}
+        <div className="layout" hidden={problem}>
           <div className="left">
             <article>
               <div className="toolbar">

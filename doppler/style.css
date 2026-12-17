@@ -384,3 +384,67 @@ svg {
     white-space: nowrap;
   }
 }
+.layout[hidden] {
+  display: none;
+}
+.challenge {
+  max-width: 870px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 30px);
+  font-size: 16px;
+}
+.challenge h2 {
+  font-size: 23px;
+}
+.challenge p {
+  margin: 12px 0;
+}
+.challenge h3 {
+  font-size: 16px;
+  margin: 18px 0 8px;
+}
+.challenge .toolbar {
+  padding: 4px 0;
+}
+.challenge textarea {
+  width: 100%;
+  font: inherit;
+  border: 1px solid #b6cbd4;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 10px 0;
+  resize: vertical;
+}
+.challenge section {
+  border-top: 1px solid #dbe4e8;
+  margin-top: 18px;
+}
+.challenge .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(133px, 1fr));
+}
+.challenge .metrics div:first-child {
+  color: #006c71;
+}
+.challenge .metrics div:nth-child(2) {
+  color: #a83430;
+}
+.challenge summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.challenge [role="status"] {
+  background: #e4f5f2;
+  border-radius: 8px;
+  padding: 12px;
+}
+.travelling {
+  animation: travel linear;
+}
+@keyframes travel {
+  from {
+    transform: translateX(160px);
+  }
+  to {
+    transform: translateX(-160px);
+  }
+}
