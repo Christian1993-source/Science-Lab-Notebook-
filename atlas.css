@@ -178,6 +178,13 @@ body.program-dp {
 .guide-pdf-badge { padding: 9px 6px; border-radius: 6px; background: #fffdf8; color: #086c6c; font: 700 0.7rem system-ui, sans-serif; }
 .guide-choice { box-sizing: border-box; text-decoration: none; }
 .guide-choice:focus-visible { outline: 3px solid var(--atlas-teal); outline-offset: 3px; }
+
+.simulator-unit { border-top: 1px solid #b9d1c9; }
+.simulator-unit summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.simulator-unit ul { margin: 0 0 12px; padding-inline-start: 22px; }
+.simulator-unit li + li { margin-top: 6px; }
+.simulator-unit .guide-choice { margin-top: 8px; }
+
 @media (max-height: 950px) { .notebook-sidebar { position: static; } }
 @media (max-width: 800px) {
   .notebook-sidebar { position: static; }
