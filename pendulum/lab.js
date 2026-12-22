@@ -5,10 +5,10 @@ const rad = Math.PI / 180;
 let amplitude, lengthM, gravity, omega, period, shmPeriod;
 let elapsed = 0, running = false, previous = 0, dragging = false;
 const steps = 4096;
-const cycle = new Float64Array(steps + 1);
+const cycle = new Float64Array(steps/4 + 1);
 
 // The arithmetic-geometric mean gives the finite-amplitude period.
-// Integrate one cycle with velocity Verlet and reuse it for both views.
+// Integrate a quarter cycle with velocity Verlet and reuse it for both views.
 function calculate() {
   amplitude = get("angle").value * rad;
   lengthM = get("length").value / 100;
@@ -21,17 +21,23 @@ function calculate() {
   const dt = period / steps;
   let velocity = 0;
   cycle[0] = amplitude;
-  for (let i = 1; i <= steps; i++) {
+  for (let i = 1; i <= steps/4; i++) {
     velocity -= omega ** 2 * Math.sin(cycle[i - 1]) * dt / 2;
     cycle[i] = cycle[i - 1] + velocity * dt;
     velocity -= omega ** 2 * Math.sin(cycle[i]) * dt / 2;
   }
+  cycle[steps/4] = 0;
 }
 
 function angleAt(t) {
-  const phase = (t % period) / period * steps;
+  // Mirror a quarter-cycle so the turning points and crossings are exact.
+  const fraction = (t % period) / period;
+  const half = Math.min(fraction,1-fraction);
+  const sign = half > .25 ? -1 : 1;
+  const phase = Math.min(half,.5-half)*steps;
+  if (phase >= steps/4) return 0;
   const i = Math.floor(phase);
-  return cycle[i] + (cycle[i + 1] - cycle[i]) * (phase - i);
+  return sign*(cycle[i] + (cycle[i+1]-cycle[i])*(phase-i));
 }
 
 function surface(id) {
@@ -69,23 +75,40 @@ function dot(c,x,y,r,color) {
   c.fillStyle = ink;
 }
 
-const pivotY = 42;
+let pivotY = 42;
 function scene(theta) {
   const {c,w,h} = surface("scene");
-  const radius = Math.min(h - 98, w/2 - 24);
+  const vectorSize = Math.min(80,w*.2,h*.2);
+  pivotY = view==="forces" ? vectorSize+15 : 42;
+  const radius = view==="forces" ? Math.min(h-pivotY-vectorSize-40,w/2-vectorSize-12) : Math.min(h-98,w/2-24);
   const size = radius * Math.sqrt(lengthM / 2);
   c.translate(w/2,pivotY);
   const position = (angle,r) => [r*Math.sin(angle),r*Math.cos(angle)];
   stroke(c, [[-52,-7],[52,-7]], ink, 7);
-  stroke(c, [[0,0],[0,h-76]], "#73908e", 1,true);
+  stroke(c, [[0,0],[0,h-pivotY-54]], "#73908e", 1,true);
   const extent = Math.PI/2;
   const arc = Array.from({length:121}, (_,i) => position(extent*(i/60-1),size));
   stroke(c,arc,"#8aa9a3",1,true);
   for (let degrees = -90; degrees <= 90; degrees += 15) {
     const angle = degrees * rad;
     stroke(c,[position(angle,size+3),position(angle,size+9)],"#72918b");
-    if (size > 88 && degrees % 30 === 0 && Math.abs(degrees) < 90) {
+    if (view!=="motion" && view!=="forces" && size > 88 && degrees % 30 === 0 && Math.abs(degrees) < 90) {
       c.fillText(degrees+"°", ...position(angle,size+22));
+    }
+  }
+  if (view==="motion" && amplitude) {
+    const spread = Math.abs(amplitude);
+    const spacing = Math.min(48,(w-36)/6);
+    for (let i=0;i<7;i++) {
+      const mark = position(spread*(1-i/3),size);
+      const labelX = (3-i)*spacing;
+      const labelY = h-pivotY-39;
+      const selected = Math.abs(theta/spread-(1-i/3)) < .004;
+      stroke(c,[mark,[labelX,labelY-13]],selected ? teal : "#95aaa7",selected ? 2 : 1,!selected);
+      if (selected) dot(c,labelX,labelY-4,11,teal);
+      c.fillStyle = selected ? "white" : ink;
+      c.fillText(letters[i],labelX,labelY);
+      dot(c,...mark,3,rust);
     }
   }
   const bob = position(theta,size);
@@ -96,7 +119,13 @@ function scene(theta) {
   gradient.addColorStop(0,"#80e5cd");
   gradient.addColorStop(.5,teal);
   gradient.addColorStop(1,ink);
-  dot(c,...bob,16,gradient);
+  if (view==="forces") {
+    dot(c,...bob,16,"#accfc8");
+    dot(c,...bob,14,"#ffffff");
+  } else {
+    dot(c,...bob,16,gradient);
+  }
+  if (view==="forces") forces(c,bob,vectorSize);
   c.font = "600 15px system-ui";
   c.fillText("θ = " + (theta/rad).toFixed(1) + "°  ·  " + theta.toFixed(3) + " rad",0,h-56);
 }
@@ -118,7 +147,8 @@ function plot(id,xLabel,yLabel,xMin,xMax,yMin,yMax) {
     c.textAlign = i===4 ? "right" : "center";
     c.fillText(String(+u.toFixed(xMax-xMin < .1 ? 4 : 2)),x(u),h-16);
     c.textAlign = "right";
-    c.fillText(String(+v.toFixed(yMax<.1 ? 3 : 2)),46,y(v)+4);
+    const tick = yMax < .01 && v !== 0 ? v.toExponential(1) : String(+v.toFixed(yMax<.1 ? 4 : 2));
+    c.fillText(tick,44,y(v)+4,43);
   }
   function curve(fn,color,dashed=false) {
     const points = Array.from({length:401},(_,i)=>{
@@ -134,6 +164,8 @@ function draw() {
   const theta = angleAt(elapsed);
   scene(theta);
   get("time").textContent = elapsed.toFixed(2)+" s";
+  lesson(theta);
+  if (view!=="shm") return;
   const limit = Math.max(Math.abs(amplitude),.02);
   const start = Math.max(0,elapsed-1.75*period);
   const wave = plot("wave","t / s","θ / rad",start,start+2*period,-limit,limit);
@@ -151,6 +183,7 @@ function draw() {
 }
 
 function analysis() {
+  if (view!=="shm") return;
   if (get("analysis").selectedIndex===1) {
     get("fit").textContent = 'SHM: a = −ω²x = −'+(gravity/lengthM).toFixed(3)+' x';
     get("guide").textContent = "x = Lθ. Compare the pendulum’s acceleration with the dashed SHM line. Where does sin θ ≈ θ work best?";
@@ -177,13 +210,14 @@ function reset() {
   elapsed = 0;
   setRunning(false);
   calculate();
+  updateLesson();
   get("degrees").textContent = get("angle").value+"°";
   get("meters").textContent = lengthM.toFixed(2)+" m";
   get("gravityValue").textContent = gravity.toFixed(2)+" m/s²";
   get("equation").textContent = "SHM: θ(t) ≈ "+amplitude.toFixed(4)+" cos("+omega.toFixed(3)+" t) rad";
   get("period").textContent = "T₀ = 2π√(L/g) = "+shmPeriod.toFixed(3)+" s · f₀ = "+(1/shmPeriod).toFixed(3)+" Hz";
   get("comparison").textContent = amplitude ?
-    "Pendulum period "+period.toFixed(3)+" s · "+((period/shmPeriod-1)*100).toFixed(2)+"% longer than T₀." :
+    "Pendulum period "+period.toFixed(3)+" s · "+percent((period/shmPeriod-1)*100)+" longer than T₀." :
     "At equilibrium there is no oscillation. The plots show the small-angle limit.";
   analysis();
   draw();
@@ -226,5 +260,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.onresize = ()=>{ analysis(); draw(); };
+setupLessons();
 reset();
 requestAnimationFrame(frame);

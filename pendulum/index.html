@@ -5,12 +5,20 @@
 <title>Simple Pendulum · Science Lab Notebook</title>
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../practice.css">
-<link rel="stylesheet" href="style.css">
-<script defer src="lab.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="lessons.js?v=2"></script>
+<script defer src="lab.js?v=2"></script>
 <main class="shell">
   <a href="../index.html" class="back">← Science Lab Notebook</a>
   <div class="eyebrow">IB DP Physics · C.1 Simple harmonic motion</div>
   <h1>Simple pendulum</h1>
+  <nav class="buttons" aria-label="Investigation">
+    <button data-view="forces">Forces &amp; angles</button>
+    <button data-view="shm" aria-pressed="true">SHM &amp; graphs</button>
+    <button data-view="motion">Motion A–G</button>
+    <button data-view="phase">Period &amp; phase</button>
+    <button data-view="energy">Energy</button>
+  </nav>
   <div class="layout">
     <section class="card apparatus">
       <div class="row"><h2>Experiment</h2><output id="time"></output></div>
@@ -19,7 +27,11 @@
         <button id="play">Release</button><button class="secondary" id="reset">Reset time</button>
         <label><input type="checkbox" id="slow"> ¼ speed</label>
       </div>
-      <p>Drag the bob and let go to start. Changing a slider resets the clock.</p>
+      <div id="seek" hidden>
+        <label for="cycle">One cycle <output id="cycleValue"></output></label>
+        <input id="cycle" type="range" min="0" max="1000" value="0">
+      </div>
+      <p>Drag the bob and let go to start. Changing angle, length or gravity resets the clock.</p>
       <label for="angle">Release angle θ₀ <output id="degrees"></output></label>
       <input id="angle" type="range" min="-90" max="90" value="10">
       <label for="length">Length L <output id="meters"></output></label>
@@ -27,14 +39,22 @@
       <label for="gravity">Gravity g <output id="gravityValue"></output></label>
       <input id="gravity" type="range" min="100" max="2500" value="981">
       <div class="buttons"><button class="secondary" id="earth">Earth</button><button class="secondary" id="moon">Moon</button></div>
+      <label for="mass">Mass m <output id="kg"></output></label>
+      <input id="mass" type="range" min="10" max="200" step="5" value="50">
     </section>
-    <div class="plots">
+    <div class="plots" id="shm">
+      <section class="card">
+        <h2>From gravity to SHM</h2>
+        <p>Take rightward arc displacement as positive. Arc displacement is x = Lθ. For small angles in radians, sin θ ≈ θ.</p>
+        <strong>a = −g sin θ ≈ −gθ = −(g/L)x = −ω₀²x</strong>
+        <div id="instant" class="formula"></div>
+      </section>
       <section class="card">
         <h2>Angular displacement</h2>
         <div class="legend">━━ Pendulum <span>┄┄ SHM approximation</span></div>
         <canvas id="wave" aria-label="Angle in radians versus time in seconds"></canvas>
         <div class="formula">
-          <div>θ″ = −(g/L) sin θ &nbsp; ≈ &nbsp; −ω²θ</div>
+          <div>θ″ = −(g/L) sin θ &nbsp; ≈ &nbsp; −ω₀²θ</div>
           <strong id="equation"></strong>
           <div id="period"></div>
         </div>
@@ -48,6 +68,56 @@
         <p id="guide"></p>
       </section>
     </div>
+    <section class="card" id="forces" hidden>
+      <h2>Forces on the bob</h2>
+      <p>Positive directions are along increasing θ and toward the pivot. The two dashed components resolve the weight.</p>
+      <div class="vectors">
+        <label><input type="checkbox" checked id="tension"> Tension · m(g cos θ + v²/L) <output id="ft"></output></label>
+        <label><input type="checkbox" checked id="weight"> Weight · mg ↓ <output id="mg"></output></label>
+        <label><input type="checkbox" checked id="tangent"> Tangential · −mg sin θ <output id="tan"></output></label>
+        <label><input type="checkbox" checked id="radial"> Radial · −mg cos θ <output id="rad"></output></label>
+        <label><input type="checkbox" id="restore"> Acceleration · −g sin θ <output id="acc"></output></label>
+      </div>
+      <p>Acceleration uses a separate scale. Hide the tangential component to see its direction clearly.</p>
+      <h2>Small-angle approximation</h2>
+      <p>Compare sin θ with θ in radians. The gap is 100 × |1 − sin θ / θ|, with a limiting value of zero at equilibrium.</p>
+      <table><thead><tr><th>Angle</th><th>θ / rad</th><th>sin θ</th><th>Gap</th></tr></thead>
+        <tbody id="angles"></tbody><tfoot><tr id="currentAngle"></tr></tfoot>
+      </table>
+      <p>The highlighted row follows the bob. Compare this gap with the period difference in SHM &amp; graphs.</p>
+    </section>
+    <section class="card" id="motion" hidden>
+      <h2>One oscillation</h2>
+      <p>A is the right extreme (+A), D is equilibrium and G is the left extreme (−A). Select a position and direction of travel.</p>
+      <div class="buttons" id="points"></div>
+      <select id="direction" aria-label="Direction of travel"><option>← Toward G</option><option>→ Toward A</option></select>
+      <div id="motionValues" class="formula"></div>
+      <canvas id="positionPlot" aria-label="Arc displacement versus time"></canvas>
+      <canvas id="velocityPlot" aria-label="Tangential velocity versus time"></canvas>
+      <canvas id="accelerationPlot" aria-label="Tangential acceleration versus time"></canvas>
+      <p>At D, speed is greatest and tangential acceleration is zero. At A and G, velocity is zero and the restoring acceleration has its greatest magnitude.</p>
+    </section>
+    <section class="card" id="phase" hidden>
+      <h2>Period &amp; phase</h2>
+      <p>One period T takes the bob back to its initial position and direction of motion. Time starts at release from rest.</p>
+      <div class="formula" id="phaseValues"></div>
+      <canvas id="phasePlot" aria-label="Displacement over one period"></canvas>
+      <table><thead><tr><th>Time</th><th>Phase</th><th>t / s</th><th>x / m</th></tr></thead><tbody id="quarters"></tbody></table>
+      <p>Select a time to pause there. Phase measures progress through the cycle. The pendulum angle θ measures tilt from vertical.</p>
+      <p>For small angles, T₀ = 2π√(L/g). A time graph spans one period T per cycle. A spatial wave profile spans one wavelength λ per cycle.</p>
+    </section>
+    <section class="card" id="energy" hidden>
+      <h2>Energy conservation</h2>
+      <p>Height is measured from the lowest point. Change the mass and compare the energy with the period.</p>
+      <div class="energyRows">
+        <div>Potential · mgh <output id="potential"></output><meter id="ep" min="0" max="1"></meter></div>
+        <div>Kinetic · ½mv² <output id="kinetic"></output><meter id="ek" min="0" max="1"></meter></div>
+        <div>Total · Eₚ + Eₖ <output id="total"></output><meter id="et" min="0" max="1"></meter></div>
+      </div>
+      <canvas id="energyPlot" aria-label="Potential, kinetic and total mechanical energy versus time"></canvas>
+      <div class="formula" id="energyValues"></div>
+      <p>At the turning points all mechanical energy is gravitational potential energy. At the bottom it is entirely kinetic. Each energy exchange repeats twice per oscillation.</p>
+    </section>
   </div>
   <footer>Diagram not to scale · Ideal point mass · Massless string · Released from rest · No damping · Angles in radians in all equations</footer>
 </main>
