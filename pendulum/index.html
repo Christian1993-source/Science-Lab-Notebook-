@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simple Pendulum · Science Lab Notebook</title>
   <link rel="icon" href="../favicon.svg">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="diagrams.js?v=3"></script>
-  <script defer src="lessons.js?v=3"></script>
-  <script defer src="lab.js?v=3"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script defer src="diagrams.js?v=4"></script>
+  <script defer src="lessons.js?v=4"></script>
+  <script defer src="lab.js?v=4"></script>
 </head>
 <body>
 <main>
@@ -158,7 +158,7 @@
     <section class="panel" id="motion" hidden>
       <div class="row">
         <h2>One oscillation</h2>
-        <select id="direction" aria-label="Direction of travel"><option>← Toward G</option><option>→ Toward A</option></select>
+        <select id="direction" aria-label="Direction of travel"><option>← Toward G</option><option>→ Toward A</option><option disabled>At rest</option></select>
       </div>
       <p>Pick a position or drag along any graph. Each letter marks the same position on both passes.</p>
       <div id="points" aria-label="Select a position"></div>
@@ -193,7 +193,7 @@
       </div>
       <canvas id="phasePlot" aria-label="Displacement over one period. Drag to explore the phase."></canvas>
       <div class="formula"><strong id="phaseValues"></strong><span id="phaseEquation"></span></div>
-      <table><thead><tr><th>Time</th><th>Phase</th><th>t / s</th><th>x / m</th><th>Motion</th></tr></thead><tbody id="quarters"></tbody></table>
+      <table><thead><tr><th>Time</th><th>Phase</th><th id="phaseAxis">t / s</th><th>x / m</th><th>Motion</th></tr></thead><tbody id="quarters"></tbody></table>
       <p class="extra">The cycle phase advances by 2π radians in one period T. The string angle θ measures tilt from vertical. A distance graph of a travelling wave spans one wavelength λ per cycle.</p>
     </section>
 

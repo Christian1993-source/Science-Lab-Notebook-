@@ -2,7 +2,7 @@
 const get = id => document.getElementById(id);
 const teal = "#03796f", ink = "#122d4c", rust = "#bb501f";
 const rad = Math.PI / 180;
-let amplitude, lengthM, gravity, omega, period, shmPeriod;
+let amplitude, lengthM, gravity, omega, period, shmPeriod, periodFactor;
 let elapsed = 0, running = false, previous = 0, stopAt = null;
 const steps = 4096;
 const cycle = new Float64Array(steps/4 + 1);
@@ -18,7 +18,8 @@ function calculate() {
   shmPeriod = 2 * Math.PI / omega;
   let a = 1, b = Math.cos(amplitude / 2);
   for (let i = 0; i < 6; i++) [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
-  period = shmPeriod / a;
+  periodFactor = 1/a;
+  period = shmPeriod * periodFactor;
 
   const dt = period / steps;
   const accel = q => -gravity/lengthM * Math.sin(q);
@@ -63,7 +64,7 @@ function angleAt(t) {
 function draw() {
   const state = stateAt(elapsed);
   scene(state);
-  get("time").textContent = elapsed.toFixed(2)+" s";
+  get("time").textContent = elapsed.toFixed(3)+" s";
   get("liveAngle").textContent = signed(state.theta/rad,1)+"°";
   get("liveX").textContent = pretty(state.x)+" m";
   lesson(state);
@@ -95,26 +96,37 @@ function periodPlot(id) {
   return slope;
 }
 
+// The constant slope requires a fixed release angle. The correction C comes
+// from that angle alone, independent of g, length and the fitted slope.
+function gravityFromSlope(slope) {
+  const estimate = 4*Math.PI**2/slope;
+  const corrected = estimate*periodFactor**2;
+  return {estimate,corrected};
+}
+
 function analysis() {
   if (view==="overview") {
     const slope = periodPlot("ol");
-    get("overviewEquation").textContent = amplitude ?
-      "Small-angle model · x(t) ≈ "+pretty(amplitude*lengthM)+" cos("+pretty(omega)+" t) m" :
-      "At rest · The lower plot shows the small-angle limit.";
+    const {estimate,corrected} = gravityFromSlope(slope);
     get("squared").textContent = amplitude ? "T² = "+pretty(period**2)+" s²" : "T₀² limit";
-    get("oslope").textContent = "Slope = "+slope.toPrecision(4)+" s²/m";
-    get("estimate").textContent = "Small-angle estimate · 4π²/slope = "+pretty(4*Math.PI**2/slope)+" m/s²";
+    get("oslope").textContent = "Slope = "+slope.toPrecision(4)+" s²/m · θ₀ = "+get("angle").value+"°";
+    get("estimate").textContent = amplitude ?
+      "4π²/slope ≈ "+pretty(estimate)+" m/s² · Corrected g = "+pretty(corrected)+" m/s²" :
+      "Small-angle limit only. Release from a non-zero angle to measure T.";
     return;
   }
   if (view!=="shm") return;
   if (get("analysis").selectedIndex===1) {
-    get("fit").textContent = "SHM slope = −ω₀² = −"+pretty(gravity/lengthM)+" s⁻²";
+    get("fit").textContent = "Slope at x = 0 · −ω₀² = −"+pretty(gravity/lengthM)+" s⁻²";
     get("guide").textContent = "x = Lθ. Near equilibrium the tangent has slope −g/L. As the amplitude grows, aₜ = −g sin(x/L) curves away from this line.";
     return;
   }
   const slope = periodPlot("line");
-  get("fit").textContent = "Slope "+slope.toPrecision(4)+" s²/m · g estimate "+pretty(4*Math.PI**2/slope)+" m/s²";
-  get("guide").textContent = "At fixed amplitude T² is proportional to L. The dark point is your length. For small angles g ≈ 4π²/slope. At larger angles this estimate is low.";
+  const {estimate,corrected} = gravityFromSlope(slope);
+  get("fit").textContent = amplitude ?
+    "Slope "+slope.toPrecision(4)+" s²/m · SHM g ≈ "+pretty(estimate)+" m/s² · Corrected g = "+pretty(corrected)+" m/s²" :
+    "Small-angle limit · No measured period at rest";
+  get("guide").textContent = "At fixed release angle T² is proportional to L. The dark point is your length. The small-angle estimate 4π²/slope is low at large amplitudes. With C = T/T₀ = "+periodFactor.toFixed(6)+", the corrected value is g = 4π²C²/slope.";
 }
 
 function setRunning(value, end = null) {
@@ -126,15 +138,21 @@ function setRunning(value, end = null) {
   previous = performance.now();
 }
 
+function showEquation() {
+  get("equation").textContent = get("compare").checked ?
+    "SHM: θ(t) ≈ "+amplitude.toFixed(4)+" cos("+omega.toFixed(3)+" t) rad" :
+    "Pendulum: θ″ = −"+pretty(gravity/lengthM)+" sin θ";
+}
+
 function reset() {
   calculate();
+  showEquation();
   elapsed = phaseOrigin();
   setRunning(false);
   get("play").disabled = get("once").disabled = !amplitude;
   get("degrees").textContent = get("angle").value+"°";
   get("meters").textContent = lengthM.toFixed(2)+" m";
   get("gravityValue").textContent = gravity.toFixed(2)+" m/s²";
-  get("equation").textContent = "SHM: θ(t) ≈ "+amplitude.toFixed(4)+" cos("+omega.toFixed(3)+" t) rad";
   get("period").textContent = "T₀ = 2π√(L/g) = "+shmPeriod.toFixed(3)+" s · f₀ = "+(1/shmPeriod).toFixed(3)+" Hz";
   get("comparison").textContent = amplitude ?
     "T = "+period.toFixed(3)+" s · "+percent((period/shmPeriod-1)*100)+" longer than T₀" :
@@ -150,6 +168,7 @@ get("reset").onclick = reset;
 get("analysis").onchange = ()=>{ analysis(); draw(); };
 get("compare").onchange = ()=>{
   get("shmLegend").hidden = !get("compare").checked;
+  showEquation();
   analysis();
   draw();
 };

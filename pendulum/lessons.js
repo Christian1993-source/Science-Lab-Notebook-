@@ -10,7 +10,7 @@ const percent = value => value > 0 && value < .01 ? value.toPrecision(2)+"%" : v
 const quarterNames = ["0","T/4","T/2","3T/4","T"];
 const phaseNames = ["0","π/2","π","3π/2","2π"];
 const hints = {
-  overview:"Drag the brass bob and release it. Drag along a time graph to pause at an instant. Expand any graph with ⛶. The dashed T² line is the small-angle prediction. The solid line uses your release angle. Choose a length on the lower graph to change L. For small angles, T² ≈ (4π²/g)L. At larger angles, the slope increases and 4π²/slope underestimates g.",
+  overview:"Drag the brass bob and release it. Drag along a time graph to pause at an instant. Expand any graph with ⛶. The dashed T² line is the small-angle prediction. The solid line uses your release angle. Choose a length on the lower graph to change L. For small angles, T² ≈ (4π²/g)L. For a fixed release angle the exact slope is 4π²C²/g, where C = T/T₀ depends only on the release angle. The corrected g uses the model predictions for an ideal pendulum.",
   forces:"Only tension and weight act on the bob. Wₜ and Wᵣ resolve the weight. At the bottom the tangential acceleration vanishes while the acceleration toward the pivot is v²/L. The optional aₜ arrow is offset from the force vectors and has its own scale.",
   shm:"The pendulum starts from rest. Compare the exact equation θ″ = −(g/L) sin θ with the SHM model θ″ = −ω₀²θ. Here ω₀ = √(g/L). A red arrow shows the restoring acceleration.",
   motion:"A is the right turning point, D is equilibrium and G is the left turning point. These marks are equally spaced along the arc. The bob travels faster near D, so the time gaps vary.",
@@ -75,7 +75,9 @@ function positionTime(index,returning) {
 }
 
 function goToPosition(index) {
-  const returning = (get("direction").selectedIndex===1) === (amplitude>0);
+  const direction = get("direction").selectedIndex;
+  const towardRight = direction===2 ? angleAt(elapsed)<0 : direction===1;
+  const returning = towardRight === (amplitude>0);
   seek(positionTime(index,returning));
 }
 
@@ -96,7 +98,7 @@ function drawLandmarks(graph,key,color,t) {
 
 function cyclePlot(id,title,min,max,t,series) {
   const offset = phaseOrigin();
-  const graph = plot(id,"t / s",title,0,period,min,max);
+  const graph = plot(id,offset ? "τ / s" : "t / s",title,0,period,min,max);
   for (const [key,color,dashed] of series) {
     graph.curve(time=>stateAt(time+offset)[key],color,dashed);
   }
@@ -153,6 +155,7 @@ function lesson(state) {
     get("oforce").textContent = pretty(tension)+" N";
     get("oe").textContent = pretty(total)+" J";
     get("overviewPhase").textContent = amplitude ? "Phase "+phase : "At rest";
+    get("overviewEquation").textContent = "x = Lθ = "+pretty(x)+" m · aₜ = −g sin θ = "+pretty(a)+" m/s²";
     const extent = lengthM*Math.max(Math.abs(amplitude),.001);
     cyclePlot("ox","x / m",-extent,extent,t,[["x",blue]]);
   } else if (view==="forces") {
@@ -172,13 +175,16 @@ function lesson(state) {
     [...get("points").children].forEach((button,i)=>{
       button.setAttribute("aria-pressed",Math.abs(index-i)<.01);
     });
-    if (Math.abs(v)>1e-8) get("direction").selectedIndex = v>0 ? 1 : 0;
+    const atRest = Math.abs(v)<1e-8;
+    const direction = get("direction");
+    direction.disabled = atRest;
+    direction.selectedIndex = atRest ? 2 : Number(v>0);
     get("mx").textContent = pretty(x)+" m";
     get("mv").textContent = pretty(v)+" m/s";
     get("ma").textContent = pretty(a)+" m/s²";
     motionGraphs(t);
     let note = "At the same position on the return trip, velocity reverses and tangential acceleration stays the same.";
-    if (Math.abs(v)<1e-8) note = "Turning point · Speed is zero and the restoring acceleration has maximum magnitude.";
+    if (atRest) note = "Turning point · v = 0. Restoring acceleration is greatest in magnitude. Next motion is toward "+(x>0?"G.":"A.");
     if (Math.abs(x)<1e-9) note = "D · Maximum speed. Tangential acceleration is zero. Inward acceleration is "+pretty(inward)+" m/s².";
     get("motionNote").textContent = amplitude ? note : "At rest. Choose a non-zero release angle.";
   } else if (view==="phase") {
@@ -206,9 +212,10 @@ function lesson(state) {
 
 function updatePhase() {
   const offset = phaseOrigin();
-  get("cycleLabel").textContent = offset ? "From crossing" : "Cycle time";
-  get("phaseEquation").textContent = offset ? "SHM from equilibrium: x = A sin(ω₀τ), τ from the rightward crossing." :
-    "SHM from release: x = x₀ cos(ω₀t), x₀ = Lθ₀.";
+  get("cycleLabel").textContent = offset ? "From crossing τ" : "Cycle time";
+  get("phaseAxis").textContent = offset ? "τ / s" : "t / s";
+  const model = offset ? "x ≈ A sin(ω₀τ) from the rightward crossing" : "x ≈ x₀ cos(ω₀t) from release";
+  get("phaseEquation").textContent = amplitude ? "Small angles only · "+model : "Choose a non-zero release angle.";
   [...get("quarters").rows].forEach((row,i)=>{
     const state = stateAt(offset+i*period/4);
     row.cells[0].firstChild.disabled = !amplitude;
@@ -252,7 +259,7 @@ function showView(next) {
   document.querySelector(".drawing").classList.toggle("annotated",view==="forces" || view==="motion" || view==="energy");
   const notes = {
     overview:"Drag & release",
-    forces:"T = tension · W = weight",
+    forces:"Wₜ and Wᵣ resolve W",
     shm:"Red arrow · restoring aₜ",
     motion:"G left · D center · A right",
     phase:"θ measures tilt",
@@ -282,11 +289,7 @@ function setupLessons() {
     row.cells[0].append(button);
     get("stops").append(stop);
   });
-  get("direction").onchange = ()=>{
-    const index = [...get("points").children].findIndex(button=>button.getAttribute("aria-pressed")==="true");
-    if (index>=0) goToPosition(index);
-    else seek(period-elapsed%period);
-  };
+  get("direction").onchange = ()=>seek(period-elapsed%period);
   get("quantity").onchange = ()=>{
     const canvas = get("motionPlot");
     const name = get("quantity").selectedIndex ? "Tangential acceleration versus time" : "Tangential velocity versus time";

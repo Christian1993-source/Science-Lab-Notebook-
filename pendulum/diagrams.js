@@ -180,7 +180,10 @@ function forceDiagram(c,state,bob,r,room) {
   if (show("tension") && tension>1e-9) {
     const size = scale*tension/weight;
     arrow(c,bob,-sin*size,-cos*size,blue);
-    label(c,"T",x-sin*size+side*cos*15,y-cos*size-side*sin*15,blue);
+    const tx = x-sin*size+side*cos*16;
+    const ty = y-cos*size-side*sin*16;
+    label(c,"F",tx,ty,blue);
+    label(c,"T",tx+7,ty+4,blue,9);
   }
   if (show("radial") && cos>1e-9) {
     arrow(c,bob,...radial,"#7636a7",true);
