@@ -218,7 +218,28 @@ function motionFan(c,r,span,theta,w,h) {
     c.font="bold 13px system-ui";
     c.fillText(letters[i],x,y+4);
     marks.push({x:x+w/2,y:y+pivotY,index:i});
+    if (radius>3) marks.push({x:mark[0]+w/2,y:mark[1]+pivotY,index:i});
   }
+}
+
+// Measure from the downward vertical, positive to the right.
+function protractor(c,r,theta) {
+  const radius=Math.min(r*.72,138);
+  if (radius<43) return;
+  c.save();
+  c.beginPath();
+  c.arc(0,0,radius,0,Math.PI);
+  c.fillStyle="#fbfefede";
+  c.fill();
+  stroke(c,arcPoints(radius,-Math.PI/2,Math.PI/2),"#1a4e60",1.4);
+  for (let degree=-90;degree<=90;degree+=5) {
+    const major=degree%15===0;
+    stroke(c,[position(degree*rad,radius),position(degree*rad,radius-(major?9:4))],ink,major?1.5:1);
+    if (degree%30===0 && radius>65) label(c,Math.abs(degree)+"°",...position(degree*rad,radius-20),ink,11);
+  }
+  stroke(c,[[0,0],position(theta,radius)],blue,2.5);
+  dot(c,...position(theta,radius),4,blue);
+  c.restore();
 }
 
 function scene(state) {
@@ -227,6 +248,7 @@ function scene(state) {
   const span = Math.abs(amplitude);
   const vectors = view==="forces" || (view==="overview" && get("vectorsOn").checked);
   const guides = get("guides").checked;
+  const measuring = Boolean(dragStart?.dragged);
   const motion = view==="motion";
   const energy = view==="energy";
   const room = Math.min(h*.25,w*.19,145);
@@ -265,7 +287,8 @@ function scene(state) {
     }
     if (energy) energyRibbon(c,r,span,bobRadius,theta);
   }
-  if (guides && Math.abs(theta)>.001) {
+  if (measuring) protractor(c,r,theta);
+  if (!measuring && guides && Math.abs(theta)>.001) {
     const q = Math.min(r*.4,86);
     const sector=arcPoints(q,0,theta);
     c.beginPath();
@@ -287,11 +310,22 @@ function scene(state) {
   c.fillStyle=ferrule;
   c.fillRect(-bobRadius*.21,r-bobRadius-5,bobRadius*.42,10);
   c.restore();
-  if (guides && !motion && !vectors && r>94) {
+  if (!measuring && guides && !motion && !vectors && r>94) {
     const side = theta<0?-1:1;
     const dimension = r>185 && w>500 ? "L = "+lengthM.toFixed(2)+" m" : "L";
     const offset = dimension==="L" ? 16 : 50;
     label(c,dimension,bx*.5+side*offset,by*.5-side*14*Math.sin(theta),ink,15);
+  }
+  if (measuring || (!running && !elapsed && guides && view==="overview" && !vectors)) {
+    c.beginPath();
+    c.arc(bx,by,bobRadius+4,0,2*Math.PI);
+    c.strokeStyle="#fff9";
+    c.lineWidth=5;
+    c.stroke();
+    c.strokeStyle="#edab27";
+    c.lineWidth=2;
+    c.stroke();
+    if (measuring) label(c,get("angle").value+"°",bx,by>bobRadius+24?by-bobRadius-17:by+bobRadius+17,blue,16);
   }
   sphere(c,bx,by,bobRadius);
   if (vectors) forceDiagram(c,state,bob,r,room);
@@ -311,7 +345,8 @@ function scene(state) {
 
 function selectMark(event) {
   const rect = get("scene").getBoundingClientRect();
-  const mark = marks.find(p=>Math.hypot(p.x+rect.left-event.clientX,p.y+rect.top-event.clientY)<16);
+  const distance=p=>Math.hypot(p.x+rect.left-event.clientX,p.y+rect.top-event.clientY);
+  const mark=marks.filter(p=>distance(p)<16).sort((a,b)=>distance(a)-distance(b))[0];
   if (mark) goToPosition(mark.index);
   return Boolean(mark);
 }
@@ -358,12 +393,22 @@ function plot(id,xLabel,yLabel,xMin,xMax,yMin,yMax) {
       c.lineTo(x(u),y(fn(u)));
     }
     c.strokeStyle = color;
-    c.lineWidth = big ? 3.8 : dashed ? 1.9 : 2.4;
+    c.lineWidth = big ? 3.8 : dashed ? 2 : 2.8;
     c.stroke();
+    if (id==="ox" || (id==="ol" && !dashed)) {
+      const fill=c.createLinearGradient(0,top,0,bottom);
+      fill.addColorStop(0,color+"30");
+      fill.addColorStop(1,color+"06");
+      c.lineTo(right,y(0));
+      c.lineTo(left,y(0));
+      c.fillStyle=fill;
+      c.fill();
+    }
     c.setLineDash([]);
   }
   function marker(u,v,color,line=true) {
     if (line) stroke(c,[[x(u),top],[x(u),bottom]],ink,1.3,true);
+    if (line) dot(c,x(u),y(v),big?14:9,color+"30");
     dot(c,x(u),y(v),big?9:5.6,"white");
     dot(c,x(u),y(v),big?6.5:4,color);
   }
@@ -375,7 +420,7 @@ function plotTime(event,origin,bounds) {
   const {left,right,xMin,xMax} = bounds;
   const u = (event.clientX-canvas.getBoundingClientRect().left-left)/(right-left);
   const t = xMin + Math.min(1,Math.max(0,u))*(xMax-xMin);
-  seek(origin+t);
+  seek(origin+t,canvas.id==="wave" ? xMin : null);
 }
 
 function setupDisplay() {
@@ -384,7 +429,7 @@ function setupDisplay() {
   const transport = document.querySelector(".transport");
   const timeline = document.querySelector(".timeline");
   const settings = document.querySelector(".settings");
-  const narrow = matchMedia("(max-width:719px), (max-height:640px)");
+  const narrow = matchMedia("(max-width:759px), (max-height:630px)");
   settings.open = !narrow.matches;
   narrow.onchange = ()=>{ settings.open = !narrow.matches; };
   let home,expanded;
@@ -415,7 +460,9 @@ function setupDisplay() {
     chart.className = "chart";
     const expand = document.createElement("button");
     expand.className="expand";
-    expand.textContent="⛶";
+    const symbol=document.createElement("i");
+    icon(symbol,"expand");
+    expand.append(symbol);
     expand.title="Enlarge "+canvas.getAttribute("aria-label").split(".")[0];
     expand.setAttribute("aria-label",expand.title);
     expand.onclick = ()=>enlarge(canvas);
@@ -427,7 +474,7 @@ function setupDisplay() {
         const {left,right} = chartBounds.get(canvas.id);
         const u = event.clientX-canvas.getBoundingClientRect().left;
         if (u<left || u>right) return;
-        get("length").value = 5*Math.round(40*(u-left)/(right-left));
+        get("length").value = Math.round(200*(u-left)/(right-left));
         reset();
       };
       continue;
@@ -460,7 +507,11 @@ function setupDisplay() {
   };
   function syncScreen() {
     const active = document.fullscreenElement || main.classList.contains("focus");
-    get("fullscreen").textContent = active ? "⛶ Exit" : "⛶ Full screen";
+    const text=active?"Exit full screen":"Full screen";
+    get("fullscreen").lastElementChild.textContent=text;
+    get("fullscreen").setAttribute("aria-label",text);
+    get("fullscreen").title=text;
+    icon(get("fullscreen").firstChild,active?"exit":"expand");
     redraw();
   }
   document.onfullscreenchange = syncScreen;
@@ -471,6 +522,7 @@ function setupDisplay() {
     }
   });
   get("help").onclick = ()=>{
+    setRunning(false);
     const notes = get("noteBody");
     notes.replaceChildren();
     for (const text of [hints[view],...get(view).querySelectorAll(".extra")]) {

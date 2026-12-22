@@ -5,97 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simple Pendulum · Science Lab Notebook</title>
   <link rel="icon" href="../favicon.svg">
-  <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="diagrams.js?v=4"></script>
-  <script defer src="lessons.js?v=4"></script>
-  <script defer src="lab.js?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="diagrams.js?v=5"></script>
+  <script defer src="lessons.js?v=5"></script>
+  <script defer src="studio.js?v=5"></script>
+  <script defer src="lab.js?v=5"></script>
 </head>
 <body>
 <main>
   <header>
-    <a href="../index.html">← Science Lab Notebook</a>
-    <span>IB Physics · C.1</span>
-    <div class="title">
-      <h1>Simple pendulum</h1>
-      <span>Simple harmonic motion</span>
+    <a class="back" href="../index.html" aria-label="Back to Science Lab Notebook" title="Back to Science Lab Notebook"><i data-icon="back"></i><img src="../favicon.svg" width="29" height="29" alt=""><span>Science Lab Notebook</span></a>
+    <h1>Simple pendulum</h1>
+    <span class="subject">IB Physics · C.1</span>
+    <div class="tools">
+      <button id="trials" aria-label="Recorded trials" aria-haspopup="dialog" title="Recorded trials"><i data-icon="book"></i><span>Trials</span><b id="trialCount">0</b></button>
+      <button id="help" aria-label="Physics notes" title="Physics notes"><i data-icon="help"></i><span>Help</span></button>
+      <button id="fullscreen" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i><span>Full screen</span></button>
     </div>
-    <button id="fullscreen">⛶ Full screen</button>
   </header>
   <nav aria-label="Investigation">
-    <button data-view="overview" aria-pressed="true">Overview</button>
-    <button data-view="forces">Forces &amp; angles</button>
-    <button data-view="shm">SHM &amp; graphs</button>
-    <button data-view="motion">Motion A–G</button>
-    <button data-view="phase">Period &amp; phase</button>
-    <button data-view="energy">Energy</button>
-    <button id="help" aria-label="Physics notes" title="Physics notes">?</button>
+    <button data-view="overview" aria-pressed="true"><i data-icon="orbit"></i>Explore</button>
+    <button data-view="forces"><i data-icon="force"></i>Forces<span> &amp; angles</span></button>
+    <button data-view="shm"><i data-icon="wave"></i>SHM<span> &amp; graphs</span></button>
+    <button data-view="motion"><i data-icon="motion"></i>Motion<span> A–G</span></button>
+    <button data-view="phase"><i data-icon="time"></i><span>Period &amp; </span>Phase</button>
+    <button data-view="energy"><i data-icon="bolt"></i>Energy</button>
+    <button data-view="studio"><i data-icon="music"></i>STEAM<span> challenge</span></button>
   </nav>
   <div class="layout">
     <section class="apparatus" aria-label="Experiment">
       <div class="stage">
-        <div class="readings">
-          <div>Angle θ <output id="liveAngle"></output></div>
-          <div>Arc x <output id="liveX"></output></div>
-          <div>Time t <output id="time"></output></div>
-        </div>
         <div class="drawing">
           <canvas id="scene" aria-label="Pendulum. Drag the bob to set its release angle."></canvas>
-          <button id="enlargeScene" title="Enlarge pendulum" aria-label="Enlarge pendulum">⛶</button>
+          <div class="readings">
+            <div>Angle θ <output id="liveAngle"></output></div>
+            <div>Arc x <output id="liveX"></output></div>
+            <div>Time t <output id="time"></output></div>
+          </div>
+          <button id="enlargeScene" title="Enlarge pendulum" aria-label="Enlarge pendulum"><i data-icon="expand"></i></button>
         </div>
         <div class="caption">
-          <button id="labMode" aria-pressed="false">Diagram</button>
+          <button id="labMode" aria-pressed="false"><i data-icon="diagram"></i><span>Diagram</span></button>
           <label><input id="guides" type="checkbox" checked> Guides</label>
           <label id="showForces"><input id="vectorsOn" type="checkbox"> Forces</label>
-          <span id="sceneNote">Drag &amp; release</span>
+          <span id="sceneNote">Drag the bob to start</span>
         </div>
         <div class="transport">
-          <button id="play">Release</button>
-          <button id="reset">Reset</button>
-          <button id="once" title="Play a complete oscillation from the current position">Run 1 cycle</button>
+          <button id="play"><i data-icon="play"></i><span>Release</span></button>
+          <button id="reset" title="Return to the start"><i data-icon="reset"></i>Reset</button>
+          <button id="once" title="Play one full cycle from here"><i data-icon="cycle"></i>1 cycle</button>
+          <button id="step" title="Advance by 0.01 s" aria-label="Step forward 0.01 seconds"><i data-icon="step"></i><span>0.01 s</span></button>
           <label><input type="checkbox" id="slow"> ¼ speed</label>
         </div>
         <div class="timeline">
           <label for="cycle" id="cycleLabel">Cycle time</label>
           <output id="cycleValue"></output>
-          <input id="cycle" type="range" min="0" max="1000" value="0">
+          <input id="cycle" aria-label="Time within cycle" type="range" min="0" max="1000" value="0">
           <div id="stops" aria-label="Jump to a quarter of the cycle"></div>
         </div>
       </div>
       <details class="settings" open>
-        <summary>Experiment settings</summary>
+        <summary><i data-icon="tune"></i>Experiment settings</summary>
+        <button id="defaults" title="Restore original settings"><i data-icon="reset"></i>Defaults</button>
         <div class="controls">
-          <label for="angle">Release angle θ₀ <output id="degrees"></output>
+          <div>
+            <span><input id="degrees" aria-label="Release angle in degrees" type="number" min="-90" max="90" step="1" value="30"> °</span>
+            <label for="angle">Release angle θ₀</label>
             <input id="angle" type="range" min="-90" max="90" value="30">
-          </label>
-          <label for="length">Length L <output id="meters"></output>
-            <input id="length" type="range" min="20" max="200" step="5" value="100">
-          </label>
-          <label for="gravity">Gravity g <output id="gravityValue"></output>
+          </div>
+          <div>
+            <span><input id="meters" aria-label="Length in meters" type="number" min=".20" max="2" step=".01" value="1.00"> m</span>
+            <label for="length">Length L</label>
+            <input id="length" type="range" min="20" max="200" step="1" value="100">
+          </div>
+          <div>
+            <span><input id="gravityValue" aria-label="Gravity in meters per second squared" type="number" min="1" max="25" step=".01" value="9.81"> m/s²</span>
+            <label for="gravity">Gravity g</label>
             <input id="gravity" type="range" min="100" max="2500" value="981">
-          </label>
-          <label for="mass">Mass m <output id="kg"></output>
+          </div>
+          <div>
+            <span><input id="kg" aria-label="Mass in kilograms" type="number" min=".10" max="2" step=".05" value="0.50"> kg</span>
+            <label for="mass">Mass m</label>
             <input id="mass" type="range" min="10" max="200" step="5" value="50">
-          </label>
+          </div>
         </div>
         <div class="presets">
-          <button id="earth">Earth</button><button id="moon">Moon</button>
+          <button id="earth"><i data-icon="earth"></i>Earth</button><button id="moon"><i data-icon="moon"></i>Moon</button><button id="mars"><i data-icon="mars"></i>Mars</button>
           <button data-angle="5">5°</button><button data-angle="30">30°</button><button data-angle="60">60°</button>
         </div>
       </details>
     </section>
 
-    <section class="panel" id="overview">
+    <section class="panel" id="overview" aria-label="Explore">
       <div class="measurements">
-        <button data-go="phase">Period T<output id="ot"></output></button>
-        <button data-go="phase">Frequency f<output id="of"></output></button>
-        <button data-go="forces">Tension<output id="oforce"></output></button>
-        <button data-go="energy">Energy E<output id="oe"></output></button>
+        <button data-go="phase"><i data-icon="time"></i>Period T<output id="ot"></output></button>
+        <button data-go="phase"><i data-icon="wave"></i>Frequency f<output id="of"></output></button>
+        <button data-go="forces"><i data-icon="force"></i>Tension<output id="oforce"></output></button>
+        <button data-go="energy"><i data-icon="bolt"></i>Energy E<output id="oe"></output></button>
       </div>
-      <div class="row"><h3>Displacement vs time</h3><output id="overviewPhase"></output></div>
+      <div class="row"><h3><i data-icon="wave"></i>Displacement vs time</h3><output id="overviewPhase"></output></div>
       <canvas id="ox" aria-label="Arc displacement versus time"></canvas>
       <div class="formula" id="overviewEquation"></div>
-      <div class="row"><h3>Period squared vs length</h3><output id="squared"></output></div>
-      <div class="legend"><span>Pendulum</span><span>Small-angle model</span></div>
+      <div class="row linear"><h3><i data-icon="line"></i>Period² vs length</h3><button id="record" title="Save this simulated trial"><i data-icon="plus"></i>Record trial</button></div>
+      <div class="legend"><span>Pendulum</span><span>Small-angle model</span><output id="squared"></output></div>
       <canvas id="ol" aria-label="Period squared versus length"></canvas>
       <div class="formula">
         <strong id="oslope"></strong>
@@ -208,12 +220,50 @@
       </div>
       <canvas id="energyPlot" aria-label="Potential, kinetic and total mechanical energy versus time"></canvas>
       <div class="formula"><strong id="energyValues"></strong><span id="energyNote"></span></div>
-      <p class="extra">Each energy curve repeats every T/2. Select a turning point or the lowest point to compare the energy distribution.</p>
+      <p class="extra">Potential and kinetic energy repeat every T/2. Total energy stays constant. Select a turning point or the lowest point to compare the energy distribution.</p>
       <div class="presets" id="energyStops">
         <button>Left extreme</button><button>Bottom</button><button>Right extreme</button>
       </div>
     </section>
+    <section class="panel" id="studio" hidden>
+      <div class="row"><h2>Build a metronome</h2><label><input type="checkbox" id="audioOn"> Sound</label></div>
+      <p>One beat every T/2. Adjust the length to match the tempo within 1%, then test four beats.</p>
+      <div id="tempos" aria-label="Choose target tempo">
+        <button data-bpm="60" aria-pressed="true">60 <small>bpm</small></button>
+        <button data-bpm="90" aria-pressed="false">90 <small>bpm</small></button>
+        <button data-bpm="120" aria-pressed="false">120 <small>bpm</small></button>
+      </div>
+      <div id="instrument">
+        <div class="meterHead"><span>Target tempo</span><span id="target"></span></div>
+        <svg id="dial" viewBox="0 0 360 105" aria-hidden="true">
+          <path d="M 47,86 A 196,196 0 0 1 313,86" fill="none" stroke="#70c6bf" stroke-width="12" stroke-dasharray="1.6 7.8"/>
+          <path d="M 83,71 Q180,-5 277,71" stroke="#58818a" stroke-width="1" fill="none"/>
+          <g id="needle"><path d="M180 100 L180 16" stroke="#ffcc5c" stroke-width="4" stroke-linecap="round"/><rect x="169" y="38" width="22" height="16" rx="4" fill="#ffcc5c"/></g>
+          <circle cx="180" cy="100" r="8" fill="#fff4d1"/><circle cx="180" cy="100" r="4" fill="#152f39"/>
+          <text x="47" y="102">L</text><text x="313" y="102">R</text>
+        </svg>
+        <div id="beats" aria-label="Beat counter"><b>1</b><b>2</b><b>3</b><b>4</b></div>
+      </div>
+      <div class="row testRow">
+        <button id="testTempo"><i data-icon="play"></i>Test 4 beats</button>
+        <button id="listen" title="Hear four target beats"><i data-icon="music"></i>Hear target</button>
+      </div>
+      <div class="formula" role="status"><strong id="testResult"></strong><span id="advice"></span></div>
+      <div class="row"><span>Beat interval = T / 2</span><button id="results"><i data-icon="book"></i>View trials</button></div>
+    </section>
   </div>
+  <dialog id="trialLog" aria-labelledby="trialTitle">
+    <div class="row"><h2 id="trialTitle">Your trials</h2><button id="closeLog">Close</button></div>
+    <p>Simulated values for this tab only. Select a length to restore its setup. Export before reloading.</p>
+    <div class="tableBox">
+      <table>
+        <thead><tr><th>#</th><th>L (m)</th><th>θ₀ (°)</th><th>g (m/s²)</th><th>m (kg)</th><th>T (s)</th><th>T² (s²)</th><th>Target<br>bpm</th><th>Actual<br>bpm</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="scatterNote"></p>
+    <div class="row"><button id="undoTrial">Undo last</button><button id="csv">Export CSV</button></div>
+  </dialog>
   <dialog id="zoom" aria-labelledby="zoomTitle">
     <div class="row"><h2 id="zoomTitle"></h2><button id="closeZoom">✕ Close</button></div>
     <output id="zoomValue"></output>

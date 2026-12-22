@@ -2,7 +2,7 @@
 let view = "overview";
 let mass = .5;
 const letters = "ABCDEFG";
-const blue = "#175cc0", red = "#bd382b";
+const blue = "#2164ca", red = "#c44437";
 const number = value => Number(value.toPrecision(4)).toString();
 const pretty = value => Math.abs(value) < 1e-9 ? "0" : number(value);
 const signed = (value,places) => Number(value.toFixed(places)).toFixed(places);
@@ -10,8 +10,9 @@ const percent = value => value > 0 && value < .01 ? value.toPrecision(2)+"%" : v
 const quarterNames = ["0","T/4","T/2","3T/4","T"];
 const phaseNames = ["0","π/2","π","3π/2","2π"];
 const hints = {
-  overview:"Drag the brass bob and release it. Drag along a time graph to pause at an instant. Expand any graph with ⛶. The dashed T² line is the small-angle prediction. The solid line uses your release angle. Choose a length on the lower graph to change L. For small angles, T² ≈ (4π²/g)L. For a fixed release angle the exact slope is 4π²C²/g, where C = T/T₀ depends only on the release angle. The corrected g uses the model predictions for an ideal pendulum.",
-  forces:"Only tension and weight act on the bob. Wₜ and Wᵣ resolve the weight. At the bottom the tangential acceleration vanishes while the acceleration toward the pivot is v²/L. The optional aₜ arrow is offset from the force vectors and has its own scale.",
+  studio:"Each turning point produces a beat. One oscillation takes two beat intervals, so tempo in beats per minute is 120/T when T is in seconds. Try a release of 5° on Earth first. Compare with the Moon. A target may be outside the length range at your chosen gravity. The dial shows progress between extremes, not the string angle. Tests run at normal speed and save automatically.",
+  overview:"Drag the brass bob and release it. Type a value beside a slider for precise control. Use Record trial to save the current simulation values. Gold rings show saved trials at this gravity and angular amplitude. Drag along a time graph to pause at an instant. Expand any graph with ⛶. The dashed T² line is the small-angle prediction. The solid line uses your release angle. Choose a length on the lower graph to change L. For small angles, T² ≈ (4π²/g)L. For a fixed release angle the exact slope is 4π²C²/g, where C = T/T₀ depends only on the release angle. The corrected g uses the model predictions for an ideal pendulum.",
+  forces:"Only tension and weight act on the bob. Wₜ and Wᵣ resolve the weight. At the bottom the tangential acceleration vanishes while the acceleration toward the pivot is v²/L. Force arrows are scaled to the weight. The optional aₜ arrow is offset from the force vectors and has its own scale.",
   shm:"The pendulum starts from rest. Compare the exact equation θ″ = −(g/L) sin θ with the SHM model θ″ = −ω₀²θ. Here ω₀ = √(g/L). A red arrow shows the restoring acceleration.",
   motion:"A is the right turning point, D is equilibrium and G is the left turning point. These marks are equally spaced along the arc. The bob travels faster near D, so the time gaps vary.",
   phase:"Time t at the top always counts from release. Choose a different cycle origin to measure phase from the rightward crossing of equilibrium. For small oscillations this changes the reference curve from a cosine to a sine.",
@@ -40,7 +41,9 @@ function angleRow(row,theta,selectable=false) {
   }
 }
 
-function seek(t) {
+function seek(t, frozenStart=null) {
+  if (testing) resetStudio();
+  waveStart=frozenStart;
   elapsed = t;
   setRunning(false);
   draw();
@@ -130,6 +133,10 @@ function motionGraphs(t) {
   }
 }
 
+function paintRange(id) {
+  const input=get(id);
+  input.style.setProperty("--fill",100*(input.value-input.min)/(input.max-input.min)+"%");
+}
 function lesson(state) {
   const {theta,x,v,a,height,kinetic,potential,total,inward,tension} = state;
   const t = cycleTime();
@@ -138,24 +145,29 @@ function lesson(state) {
     const id = get("zoomContent").querySelector("canvas").id;
     let readout = "θ = "+signed(theta/rad,1)+"° · x = "+pretty(x)+" m · v = "+pretty(v)+" m/s · aₜ = "+pretty(a)+" m/s²";
     if (id==="energyPlot") readout="Blue Eₚ = "+pretty(potential)+" J · Red Eₖ = "+pretty(kinetic)+" J · Total = "+pretty(total)+" J";
-    if (id==="ol" || (id==="line" && get("analysis").selectedIndex===0)) readout="L = "+lengthM.toFixed(2)+" m · T² = "+pretty(period**2)+" s² · Slope = "+pretty(period**2/lengthM)+" s²/m";
+    if (id==="ol" || (id==="line" && get("analysis").selectedIndex===0)) readout="L = "+lengthM.toFixed(2)+" m · "+(amplitude?"T² = ":"At rest · T₀² limit = ")+pretty(period**2)+" s² · Slope = "+pretty(period**2/lengthM)+" s²/m";
     if (id==="phasePlot") readout="Phase "+(amplitude ? phase : "—")+" · "+readout;
     get("zoomValue").textContent = readout;
   }
   const periodText = amplitude ? period.toFixed(3)+" s" : "—";
   const frequencyText = amplitude ? number(1/period)+" Hz" : "—";
   get("cycle").value = Math.round(t/period*1000);
+  paintRange("cycle");
   get("cycleValue").textContent = amplitude ? t.toFixed(3)+" / "+periodText : "At rest";
   for (const [i,button] of [...get("stops").children].entries()) {
     button.classList.toggle("active",Boolean(amplitude) && Math.abs(t/period-i/4)<.005);
   }
+  get("cycle").setAttribute("aria-valuetext",get("cycleValue").textContent);
+  if (view==="studio") updateStudio(theta);
   if (view==="overview") {
+    const cue=amplitude?(running?"Drag the wave to pause":elapsed?"Drag to change angle":"Drag the bob to start"):"Drag away from 0°";
+    if (get("sceneNote").textContent!==cue) get("sceneNote").textContent=cue;
     get("ot").textContent = periodText;
     get("of").textContent = frequencyText;
     get("oforce").textContent = pretty(tension)+" N";
     get("oe").textContent = pretty(total)+" J";
     get("overviewPhase").textContent = amplitude ? "Phase "+phase : "At rest";
-    get("overviewEquation").textContent = "x = Lθ = "+pretty(x)+" m · aₜ = −g sin θ = "+pretty(a)+" m/s²";
+    get("overviewEquation").textContent = "x = Lθ = "+pretty(x)+" m   ·   aₜ = −g sin θ = "+pretty(a)+" m/s²";
     const extent = lengthM*Math.max(Math.abs(amplitude),.001);
     cyclePlot("ox","x / m",-extent,extent,t,[["x",blue]]);
   } else if (view==="forces") {
@@ -227,7 +239,8 @@ function updatePhase() {
 }
 
 function updateLesson() {
-  get("kg").textContent = mass.toFixed(2)+" kg";
+  paintRange("mass");
+  get("kg").value=mass.toFixed(2);
   get("cycle").disabled = get("origin").disabled = get("direction").disabled = !amplitude;
   for (const button of document.querySelectorAll("#points button,#energyStops button,#stops button")) button.disabled = !amplitude;
   landmarks = [];
@@ -248,9 +261,23 @@ function setAngle(value) {
 }
 
 function showView(next) {
+  if (next===view) return;
+  if (view==="studio") {
+    if (testing) setRunning(false);
+    resetStudio();
+    get("slow").checked=slowBeforeTest;
+    get("slow").disabled=false;
+  }
+  if (next==="studio") {
+    setRunning(false);
+    slowBeforeTest=get("slow").checked;
+    get("slow").checked=false;
+    get("slow").disabled=true;
+    chooseTempo(goal);
+  }
   view=next;
-  get("guides").checked = true;
-  get("sceneNote").hidden = false;
+  waveStart=null;
+  get("sceneNote").hidden = !get("guides").checked && view!=="forces";
   for (const item of document.querySelectorAll("[data-view]")) {
     item.setAttribute("aria-pressed",item.dataset.view===view);
     get(item.dataset.view).hidden = item.dataset.view!==view;
@@ -258,7 +285,8 @@ function showView(next) {
   get("showForces").hidden = view!=="overview";
   document.querySelector(".drawing").classList.toggle("annotated",view==="forces" || view==="motion" || view==="energy");
   const notes = {
-    overview:"Drag & release",
+    studio:"Two beats per cycle",
+    overview:"Drag the bob to start",
     forces:"Wₜ and Wᵣ resolve W",
     shm:"Red arrow · restoring aₜ",
     motion:"G left · D center · A right",
@@ -303,12 +331,18 @@ function setupLessons() {
   get("cycle").oninput = ()=>seek(phaseOrigin()+period*get("cycle").value/1000);
   get("mass").oninput = ()=>{
     mass = get("mass").value/100;
-    get("kg").textContent = mass.toFixed(2)+" kg";
+    if (view==="studio") {
+      if (testing) setRunning(false);
+      resetStudio();
+    }
+    get("mass").setAttribute("aria-valuetext",mass.toFixed(2)+" kg");
+    paintRange("mass");
+    get("kg").value=mass.toFixed(2);
     draw();
   };
   get("labMode").onclick = ()=>{
     const diagram = document.querySelector(".drawing").classList.toggle("diagram");
-    get("labMode").textContent = diagram ? "Lab" : "Diagram";
+    get("labMode").lastElementChild.textContent = diagram ? "Lab" : "Diagram";
     get("labMode").setAttribute("aria-pressed",diagram);
     draw();
   };
@@ -320,5 +354,5 @@ function setupLessons() {
   for (const button of document.querySelectorAll("[data-angle]")) button.onclick=()=>setAngle(button.dataset.angle);
   for (const button of document.querySelectorAll("[data-view]")) button.onclick=()=>showView(button.dataset.view);
   for (const button of document.querySelectorAll("[data-go]")) button.onclick=()=>showView(button.dataset.go);
-  [...get("energyStops").children].forEach((button,i)=>button.onclick=()=>goToPosition(6-i*3));
+  [...get("energyStops").children].forEach((button,i)=>button.onclick=()=>seek(positionTime(6-i*3,false)));
 }

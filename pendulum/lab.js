@@ -1,6 +1,7 @@
 "use strict";
 const get = id => document.getElementById(id);
-const teal = "#03796f", ink = "#122d4c", rust = "#bb501f";
+const teal = "#008377", ink = "#153542", rust = "#c45822";
+let waveStart = null;
 const rad = Math.PI / 180;
 let amplitude, lengthM, gravity, omega, period, shmPeriod, periodFactor;
 let elapsed = 0, running = false, previous = 0, stopAt = null;
@@ -70,7 +71,7 @@ function draw() {
   lesson(state);
   if (view!=="shm") return;
   const limit = Math.max(Math.abs(amplitude),.02);
-  const start = Math.max(0,elapsed-1.75*period);
+  const start = waveStart ?? Math.max(0,elapsed-1.75*period);
   const wave = plot("wave","t / s","θ / rad",start,start+2*period,-limit,limit);
   wave.curve(angleAt,teal);
   if (get("compare").checked) wave.curve(t=>amplitude*Math.cos(omega*t),rust,true);
@@ -91,7 +92,14 @@ function periodPlot(id) {
   const graph = plot(id,"L / m","T² / s²",0,2,0,3*ideal);
   graph.curve(l=>slope*l,teal);
   if (id==="ol" || get("compare").checked) graph.curve(l=>ideal*l,rust,true);
-  for (let i=1;i<=8;i++) dot(graph.c,graph.x(i/4),graph.y(i*slope/4),3,teal);
+  for (const trial of matchingTrials()) {
+    const c=graph.c;
+    c.beginPath();
+    c.arc(graph.x(trial.L),graph.y(trial.T**2),7,0,2*Math.PI);
+    c.lineWidth=3;
+    c.strokeStyle="#dd9400";
+    c.stroke();
+  }
   graph.marker(lengthM,period**2,ink,false);
   return slope;
 }
@@ -109,7 +117,7 @@ function analysis() {
     const slope = periodPlot("ol");
     const {estimate,corrected} = gravityFromSlope(slope);
     get("squared").textContent = amplitude ? "T² = "+pretty(period**2)+" s²" : "T₀² limit";
-    get("oslope").textContent = "Slope = "+slope.toPrecision(4)+" s²/m · θ₀ = "+get("angle").value+"°";
+    get("oslope").textContent = "Slope = "+slope.toPrecision(4)+" s²/m   ·   θ₀ = "+get("angle").value+"°";
     get("estimate").textContent = amplitude ?
       "4π²/slope ≈ "+pretty(estimate)+" m/s² · Corrected g = "+pretty(corrected)+" m/s²" :
       "Small-angle limit only. Release from a non-zero angle to measure T.";
@@ -130,11 +138,16 @@ function analysis() {
 }
 
 function setRunning(value, end = null) {
+  if (value) waveStart=null;
+  if (testing && value) end=2*period;
   running = value && Boolean(amplitude);
   stopAt = running ? end : null;
-  get("play").textContent = running ? "Pause" : elapsed ? "Resume" : "Release";
+  get("play").lastElementChild.textContent = running ? "Pause" : elapsed ? "Resume" : "Release";
+  icon(get("play").firstChild,running?"pause":"play");
+  if (testing && elapsed<2*period) studioMessage(running?"Testing two full cycles…":"Test paused",
+    running?"Each light marks half a period. Watch for a beat at each turning point.":"Press Resume to finish the test.");
   get("play").classList.toggle("playing",running);
-  get("once").setAttribute("aria-pressed",stopAt!==null);
+  get("once").setAttribute("aria-pressed",!testing && stopAt!==null);
   previous = performance.now();
 }
 
@@ -144,26 +157,54 @@ function showEquation() {
     "Pendulum: θ″ = −"+pretty(gravity/lengthM)+" sin θ";
 }
 
+function setConditions(angle,L,g,m) {
+  get("angle").value=angle;
+  get("length").value=Math.round(L*100);
+  get("gravity").value=Math.round(g*100);
+  get("mass").value=Math.round(m*100);
+  mass=m;
+  reset();
+}
+
 function reset() {
+  waveStart=null;
   calculate();
+  resetStudio();
+  get("step").disabled=get("record").disabled=!amplitude;
+  for (const [id,value] of [["angle",get("angle").value+" degrees"], ["length",lengthM.toFixed(2)+" m"], ["gravity",gravity.toFixed(2)+" m/s²"], ["mass",mass.toFixed(2)+" kg"]]) {
+    paintRange(id);
+    get(id).setAttribute("aria-valuetext",value);
+  }
+  for (const button of document.querySelectorAll("[data-angle]")) button.setAttribute("aria-pressed",button.dataset.angle===get("angle").value);
   showEquation();
   elapsed = phaseOrigin();
   setRunning(false);
   get("play").disabled = get("once").disabled = !amplitude;
-  get("degrees").textContent = get("angle").value+"°";
-  get("meters").textContent = lengthM.toFixed(2)+" m";
-  get("gravityValue").textContent = gravity.toFixed(2)+" m/s²";
+  get("degrees").value=get("angle").value;
+  get("meters").value=lengthM.toFixed(2);
+  get("gravityValue").value=gravity.toFixed(2);
   get("period").textContent = "T₀ = 2π√(L/g) = "+shmPeriod.toFixed(3)+" s · f₀ = "+(1/shmPeriod).toFixed(3)+" Hz";
   get("comparison").textContent = amplitude ?
     "T = "+period.toFixed(3)+" s · "+percent((period/shmPeriod-1)*100)+" longer than T₀" :
     "At rest. T₀ is the small-angle limit.";
+  for (const [id,value] of planets) get(id).setAttribute("aria-pressed",value===+get("gravity").value);
   updateLesson();
   analysis();
   draw();
 }
 
 get("play").onclick = ()=>setRunning(!running);
-get("once").onclick = ()=>setRunning(true,elapsed+period);
+get("once").onclick = ()=>{
+  if (testing) resetStudio();
+  setRunning(true,elapsed+period);
+};
+get("step").onclick=()=>seek(elapsed+.01);
+get("defaults").onclick=()=>{
+  get("origin").selectedIndex=0;
+  get("slow").checked=false;
+  slowBeforeTest=false;
+  setConditions(30,1,9.81,.5);
+};
 get("reset").onclick = reset;
 get("analysis").onchange = ()=>{ analysis(); draw(); };
 get("compare").onchange = ()=>{
@@ -173,7 +214,28 @@ get("compare").onchange = ()=>{
   draw();
 };
 for (const id of ["angle","length","gravity"]) get(id).oninput = reset;
-for (const [id,value] of [["earth",981],["moon",162]]) {
+// Both input methods share the slider's discrete SI settings. Clamp and snap
+// once the student finishes typing, so entering a fraction never resets mid-edit.
+for (const [id,numberId] of [["length","meters"],["gravity","gravityValue"],["mass","kg"],["angle","degrees"]]) {
+  const slider=get(id), input=get(numberId);
+  const factor=id==="angle"?1:100;
+  input.onfocus=()=>input.select();
+  input.onkeydown=event=>{
+    if (event.key==="Escape") {
+      input.value=slider.value/factor;
+      input.blur();
+    }
+    if (event.key==="Enter") input.blur();
+  };
+  input.onblur=()=>{
+    const old=slider.value;
+    if (Number.isFinite(input.valueAsNumber)) slider.value=Math.round(input.valueAsNumber*factor);
+    input.value=(slider.value/factor).toFixed(factor===1?0:2);
+    if (slider.value!==old) slider.oninput();
+  };
+}
+const planets=[["earth",981],["moon",162],["mars",371]];
+for (const [id,value] of planets) {
   get(id).onclick = ()=>{ get("gravity").value = value; reset(); };
 }
 
@@ -187,7 +249,7 @@ function drag(event) {
   reset();
 }
 apparatus.onpointerdown = event=>{
-  if (!event.isPrimary) return;
+  if (!event.isPrimary || event.button!==0) return;
   apparatus.setPointerCapture(event.pointerId);
   setRunning(false);
   dragStart = {x:event.clientX,y:event.clientY};
@@ -205,7 +267,7 @@ apparatus.onpointerup = event=>{
   drag(event);
   setRunning(true);
 };
-apparatus.onpointercancel = ()=>{ dragStart = null; };
+apparatus.onpointercancel = ()=>{ dragStart = null; draw(); };
 
 function frame(now) {
   if (running) {
@@ -220,6 +282,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 setupLessons();
+setupStudio();
 setupDisplay();
 reset();
 requestAnimationFrame(frame);
