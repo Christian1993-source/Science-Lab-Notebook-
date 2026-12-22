@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Pendulum · Science Lab Notebook</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../practice.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="lab.js"></script>
+<main class="shell">
+  <a href="../index.html" class="back">← Science Lab Notebook</a>
+  <div class="eyebrow">IB DP Physics · C.1 Simple harmonic motion</div>
+  <h1>Simple pendulum</h1>
+  <div class="layout">
+    <section class="card apparatus">
+      <div class="row"><h2>Experiment</h2><output id="time"></output></div>
+      <canvas id="scene" aria-label="Pendulum. Drag the bob or use the release angle slider."></canvas>
+      <div class="buttons">
+        <button id="play">Release</button><button class="secondary" id="reset">Reset time</button>
+        <label><input type="checkbox" id="slow"> ¼ speed</label>
+      </div>
+      <p>Drag the bob and let go to start. Changing a slider resets the clock.</p>
+      <label for="angle">Release angle θ₀ <output id="degrees"></output></label>
+      <input id="angle" type="range" min="-90" max="90" value="10">
+      <label for="length">Length L <output id="meters"></output></label>
+      <input id="length" type="range" min="20" max="200" step="5" value="100">
+      <label for="gravity">Gravity g <output id="gravityValue"></output></label>
+      <input id="gravity" type="range" min="100" max="2500" value="981">
+      <div class="buttons"><button class="secondary" id="earth">Earth</button><button class="secondary" id="moon">Moon</button></div>
+    </section>
+    <div class="plots">
+      <section class="card">
+        <h2>Angular displacement</h2>
+        <div class="legend">━━ Pendulum <span>┄┄ SHM approximation</span></div>
+        <canvas id="wave" aria-label="Angle in radians versus time in seconds"></canvas>
+        <div class="formula">
+          <div>θ″ = −(g/L) sin θ &nbsp; ≈ &nbsp; −ω²θ</div>
+          <strong id="equation"></strong>
+          <div id="period"></div>
+        </div>
+        <p id="comparison"></p>
+      </section>
+      <section class="card">
+        <div class="row"><h2>Linear analysis</h2>
+        <select id="analysis" aria-label="Graph type"><option>T² vs L</option><option>a vs x</option></select></div>
+        <canvas id="line" aria-label="Linear analysis plot"></canvas>
+        <strong id="fit"></strong>
+        <p id="guide"></p>
+      </section>
+    </div>
+  </div>
+  <footer>Diagram not to scale · Ideal point mass · Massless string · Released from rest · No damping · Angles in radians in all equations</footer>
+</main>
+</html>

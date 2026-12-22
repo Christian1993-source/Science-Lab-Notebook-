@@ -1,0 +1,31 @@
+.shell { max-width: 1220px; padding-top: 20px }
+.back { margin-bottom: 14px }
+h1 { font-size: clamp(36px,5vw,54px); margin: 6px 0 22px }
+h2 { font-size: 24px; margin: 0 }
+.layout { display:grid; grid-template-columns: 4fr 5fr; gap:18px; align-items:start }
+.plots { display:grid; gap:16px; min-width:0 }
+.card { min-width:0; padding:20px; font-size:15px }
+.row,.buttons { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+.buttons { justify-content:flex-start }
+canvas { display:block; width:100%; height:165px; margin:8px 0 }
+#scene { height:clamp(260px,30vw,370px); background:#edf4f1; border-radius:12px; margin:14px 0; touch-action:none; cursor:grab }
+#scene:active { cursor:grabbing }
+button,select { padding:9px 14px; border-radius:9px; border:1px solid #aac7be; background:#fff; color:var(--teal); font:600 14px system-ui; cursor:pointer; min-height:40px }
+#play { color:white; background:var(--teal); min-width:98px }
+button:hover { filter:brightness(.92) }
+label { font-weight:600 }
+output { float:right; color:var(--teal); font-variant-numeric: tabular-nums }
+input { accent-color:var(--teal) }
+input[type=range] { width:100%; margin:10px 0 20px }
+p,footer { color:var(--muted); font-size:14px; margin:10px 0 0 }
+.apparatus p { margin-bottom:18px }
+.formula { padding:10px 14px; background:#e8f3ee; border-left:3px solid var(--teal); font-variant-numeric:tabular-nums }
+strong { font: bold 18px/1.5 Georgia,serif }
+.legend { color:var(--teal); font-weight:600; font-size:13px }
+.legend span { margin-left:12px; color:#ad491e }
+footer { text-align:center }
+@media(max-width:800px) {
+ .layout { grid-template-columns:100% }
+ .shell { padding:16px 10px }
+ .card { padding:14px }
+}
